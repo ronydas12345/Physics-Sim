@@ -10,6 +10,7 @@ import {
   theoryLink,
   trialSection,
 } from "./lab-kit.js";
+import { DERIVES } from "./theory-derives.js";
 import { eqLines, eqVar, S, theoryPage } from "./theory-visuals.js";
 
 export function homePage() {
@@ -270,8 +271,9 @@ export function aboutPage() {
           predict, run, and explain. Closing a tutorial does not reset the lab. Escape closes the overlay.
         </p>
         <p>
-          A separate <a href="/vn/projectile" data-link>projectile story prototype</a> is the visual-novel
-          demonstration. It does not replace How to Use or Guided Lab, and it does not change the physics engine.
+          <a href="/vn/projectile" data-link>The Quiet Vector</a> is the 1.5 Story Mode: five chapters that launch
+          Guided Lab and return with the measurements you actually took. It does not replace How to Use, and it does
+          not change the physics engine.
         </p>
         <h2>Accuracy</h2>
         <p>
@@ -352,11 +354,12 @@ export function sim11Page() {
         </div>
       </header>
 
-      ${labTablist()}
+      ${labTablist({ story: true })}
+      <div id="visual-mode-host"></div>
 
       <div id="panel-lab" role="tabpanel" aria-labelledby="tab-btn-lab">
         <div class="workspace">
-          <section class="stage track-stage" aria-label="One-dimensional motion">
+          <section class="stage track-stage vectors-1d-stage" aria-label="One-dimensional motion">
             <canvas id="axis-canvas" width="960" height="220" aria-label="One-dimensional position axis"></canvas>
             <div class="transport">
               <button type="button" class="btn" id="nudge-neg">−1 m</button>
@@ -447,6 +450,7 @@ export function sim11Page() {
               eqVar("dx", "Δx", "displacement — signed shortcut", "m"),
               eqVar("x", "x", "position on the axis", "m"),
             ],
+            derive: DERIVES.distanceDisplacement,
           },
           {
             title: "Sign is a direction choice",
@@ -468,6 +472,7 @@ export function sim11Page() {
               eqVar("dx", "Δx", "signed step, can cancel", "m"),
               eqVar("d", "D", "absolute steps, cannot cancel", "m"),
             ],
+            derive: DERIVES.dGeDx,
           },
         ],
         graphs: [
@@ -479,6 +484,8 @@ export function sim11Page() {
         ],
         fit: `<p>One-way runs hug D ≈ |Δx|. After a reversal the points rise above that V.</p>`,
       })}
+
+      <div id="panel-story" class="vn-story-panel" role="tabpanel" aria-labelledby="tab-btn-story" hidden></div>
     </section>
   `;
 }
@@ -498,15 +505,17 @@ export function sim12Page() {
         </div>
       </header>
 
-      ${labTablist()}
+      ${labTablist({ story: true })}
+      <div id="visual-mode-host"></div>
 
       <div id="panel-lab" role="tabpanel" aria-labelledby="tab-btn-lab">
         <div class="workspace">
           <section class="stage track-stage motion-stage" aria-label="One-dimensional motion over time">
-            <canvas id="axis-canvas" width="960" height="280" aria-label="Object moving on a one-dimensional position axis"></canvas>
+            <canvas id="axis-canvas" width="960" height="420" aria-label="Object moving on a one-dimensional position axis"></canvas>
             <div class="transport">
               <button type="button" class="btn primary" id="btn-play">Play</button>
               <button type="button" class="btn" id="btn-pause" disabled>Pause</button>
+              <button type="button" class="btn" id="btn-step-back">Step −0.1 s</button>
               <button type="button" class="btn" id="btn-step">Step +0.1 s</button>
               <span class="transport-gap"></span>
               <label class="switch light">
@@ -535,6 +544,13 @@ export function sim12Page() {
                   <button type="button" class="chip active" data-speed="1">1×</button>
                   <button type="button" class="chip" data-speed="2">2×</button>
                   <button type="button" class="chip" data-speed="4">4×</button>
+                </div>
+              </div>
+              <div class="control">
+                <div class="control-head"><span>Positive direction</span></div>
+                <div class="presets" role="group" aria-label="Positive direction">
+                  <button type="button" class="chip active" id="dir-right">+ right</button>
+                  <button type="button" class="chip" id="dir-left">+ left</button>
                 </div>
               </div>
               ${cameraModeControls(1)}
@@ -566,12 +582,30 @@ export function sim12Page() {
                 <span id="read-a0"></span>
                 <span id="read-T"></span>
               </p>
+              <div class="nudge-row" id="interval-controls">
+                <label class="pos-input">
+                  Interval start
+                  <input id="interval-start" type="number" step="0.1" min="0" max="20" value="0" aria-label="Measurement interval start time" />
+                  <span>s</span>
+                </label>
+                <label class="pos-input">
+                  Interval end
+                  <input id="interval-end" type="number" step="0.1" min="0" max="20" value="0" aria-label="Measurement interval end time" />
+                  <span>s</span>
+                </label>
+                <label class="switch light"><input id="interval-follow" type="checkbox" checked /> End at current time</label>
+              </div>
+              <div class="presets" role="group" aria-label="Measurement interval presets">
+                <button type="button" class="chip" data-interval="full">0 → now</button>
+                <button type="button" class="chip" data-interval="1">last 1 s</button>
+                <button type="button" class="chip" data-interval="0.2">last 0.2 s</button>
+              </div>
               <div class="nudge-row">
                 <label class="switch light"><input id="toggle-vectors" type="checkbox" checked /> Velocity and acceleration arrows</label>
                 <label class="switch light"><input id="toggle-trail" type="checkbox" checked /> Motion trail</label>
                 <label class="switch light"><input id="pause-reverse" type="checkbox" /> Pause at v = 0</label>
               </div>
-              <p class="track-help">Drag the object at t = 0 to set x₀. Space plays or pauses. Negative acceleration is not the same as moving left. Camera: Origin keeps x = 0 in view, Follow tracks the object, Stationary freezes the window.</p>
+              <p class="track-help">Drag the object at t = 0 to set x₀. Space plays or pauses. You may change acceleration while the clock runs; past history is not rewritten. This lab stays one-dimensional and horizontal. Negative acceleration is not the same as moving left.</p>
             </div>
           </section>
 
@@ -614,8 +648,24 @@ export function sim12Page() {
                   <dt>Average acceleration</dt>
                   <dd id="read-aavg">—</dd>
                 </div>
+                <div>
+                  <dt>Interval Δt</dt>
+                  <dd id="read-interval-dt">—</dd>
+                </div>
+                <div>
+                  <dt>Interval Δx</dt>
+                  <dd id="read-interval-dx">—</dd>
+                </div>
+                <div>
+                  <dt>Interval v<sub>avg</sub></dt>
+                  <dd id="read-interval-vavg">—</dd>
+                </div>
+                <div>
+                  <dt>Interval a<sub>avg</sub></dt>
+                  <dd id="read-interval-aavg">—</dd>
+                </div>
               </dl>
-              <p class="caption">v<sub>avg</sub> = Δx / Δt. Instantaneous velocity is v = v₀ + at, not the average.</p>
+              <p class="caption">Instantaneous v and a are the live values. Interval averages use only the selected window: v<sub>avg</sub> = Δx / Δt.</p>
               <p id="debug-line" class="debug" hidden></p>
             </section>
 
@@ -644,7 +694,7 @@ export function sim12Page() {
             <div class="graph-wrap" id="wrap-a">
               <h2>Acceleration vs. time</h2>
               <canvas id="graph-at" width="640" height="240" aria-label="Acceleration versus time"></canvas>
-              <p class="caption">In this lab acceleration is constant, so the graph is a horizontal line.</p>
+              <p class="caption">Constant a is a horizontal line. A live change of a during the run makes a step.</p>
             </div>
           </div>
         </section>
@@ -674,6 +724,7 @@ export function sim12Page() {
               eqVar("a", "a", "constant acceleration", "m/s²"),
               eqVar("t", "t", "elapsed time", "s"),
             ],
+            derive: DERIVES.vEqualsV0At,
           },
           {
             title: "Speeding up vs. slowing down",
@@ -697,6 +748,7 @@ export function sim12Page() {
               eqVar("a", "a", "constant acceleration", "m/s²"),
               eqVar("t", "t", "elapsed time", "s"),
             ],
+            derive: DERIVES.xFromVtArea,
           },
         ],
         graphs: [
@@ -713,6 +765,8 @@ export function sim12Page() {
         ],
         fit: `<p>Hold a constant and record at several times: v<sub>avg</sub> vs. t should fit a line with slope a/2.</p>`,
       })}
+
+      <div id="panel-story" class="vn-story-panel" role="tabpanel" aria-labelledby="tab-btn-story" hidden></div>
     </section>
   `;
 }
@@ -732,18 +786,24 @@ export function sim13Page() {
         </div>
       </header>
 
-      ${labTablist()}
+      ${labTablist({ story: true })}
+      <div id="visual-mode-host"></div>
 
       <div id="panel-lab" role="tabpanel" aria-labelledby="tab-btn-lab">
         <div class="workspace">
-          <section class="stage track-stage motion-stage" aria-label="One-dimensional motion representations">
-            <canvas id="axis-canvas" width="960" height="280" aria-label="Object moving on a one-dimensional position axis"></canvas>
+          <section class="stage track-stage motion-stage represent-stage" aria-label="One-dimensional motion representations">
+            <canvas id="axis-canvas" width="960" height="440" aria-label="Object moving on a one-dimensional position axis"></canvas>
             <div class="transport">
               <button type="button" class="btn primary" id="btn-play">Play</button>
               <button type="button" class="btn" id="btn-pause" disabled>Pause</button>
+              <button type="button" class="btn" id="btn-step-back">Step −0.1 s</button>
               <button type="button" class="btn" id="btn-step">Step +0.1 s</button>
               <button type="button" class="chip" id="btn-collide" aria-pressed="false">Allow collisions</button>
               <span class="transport-gap"></span>
+              <label class="scrubber">
+                <span class="sr-only">Scrub time</span>
+                <input id="time-scrubber" type="range" min="0" max="10" step="0.01" value="0" aria-label="Simulation time" />
+              </label>
               <label class="switch light">
                 <input id="auto-record" type="checkbox" />
                 Auto-record
@@ -756,14 +816,13 @@ export function sim13Page() {
               <div class="control">
                 <div class="control-head"><span>Presets</span></div>
                 <div class="presets" role="group" aria-label="Motion presets">
-                  <button type="button" class="chip" data-preset="still">Stationary</button>
                   <button type="button" class="chip" data-preset="const-v">Constant +v</button>
                   <button type="button" class="chip" data-preset="const-neg">Constant −v</button>
-                  <button type="button" class="chip" data-preset="speed-up">Speeding up</button>
-                  <button type="button" class="chip" data-preset="slow-down">Slowing down</button>
-                  <button type="button" class="chip" data-preset="reverse">Direction change</button>
-                  <button type="button" class="chip" data-preset="neg-speed">Speeding up left</button>
-                  <button type="button" class="chip" data-preset="neg-slow">Slowing down left</button>
+                  <button type="button" class="chip" data-preset="speed-up">From rest</button>
+                  <button type="button" class="chip" data-preset="slow-down">Slowing right</button>
+                  <button type="button" class="chip" data-preset="neg-speed">Speeding left</button>
+                  <button type="button" class="chip" data-preset="reverse">Turning point</button>
+                  <button type="button" class="chip" data-preset="piecewise">Piecewise a(t)</button>
                 </div>
               </div>
               <div class="control">
@@ -780,7 +839,7 @@ export function sim13Page() {
               <div class="nudge-row motion-inputs">
                 <label class="pos-input">
                   Initial position
-                  <input id="x0-input" type="number" step="0.5" min="-20" max="20" value="0" aria-label="Initial position in meters" />
+                  <input id="x0-input" type="number" step="0.5" min="-15" max="50" value="0" aria-label="Initial position in meters" />
                   <span>m</span>
                 </label>
                 <label class="pos-input">
@@ -805,14 +864,46 @@ export function sim13Page() {
                 <span id="read-a0"></span>
                 <span id="read-T"></span>
               </p>
+              <div class="nudge-row" id="interval-controls">
+                <label class="pos-input">
+                  t₁
+                  <input id="interval-start" type="number" step="0.1" min="0" max="20" value="0" aria-label="Interval start time" />
+                  <span>s</span>
+                </label>
+                <label class="pos-input">
+                  t₂
+                  <input id="interval-end" type="number" step="0.1" min="0" max="20" value="0" aria-label="Interval end time" />
+                  <span>s</span>
+                </label>
+                <label class="switch light"><input id="interval-follow" type="checkbox" checked /> End at current time</label>
+              </div>
               <div class="nudge-row">
                 <label class="switch light"><input id="toggle-object" type="checkbox" checked /> Object</label>
                 <label class="switch light"><input id="toggle-diagram" type="checkbox" checked /> Motion diagram</label>
                 <label class="switch light"><input id="toggle-vectors" type="checkbox" checked /> Velocity and acceleration arrows</label>
-                <label class="switch light"><input id="toggle-area" type="checkbox" /> Shade v–t area (Δx)</label>
+                <label class="switch light"><input id="toggle-tangent" type="checkbox" checked /> Tangent / secant</label>
+                <label class="switch light"><input id="toggle-area" type="checkbox" checked /> Signed area</label>
+                <label class="switch light"><input id="toggle-compare" type="checkbox" /> Object B</label>
                 <label class="switch light"><input id="pause-reverse" type="checkbox" /> Pause at v = 0</label>
+                <label class="pos-input vehicle-kind-pick">
+                  Vehicle
+                  <select id="vehicle-kind" aria-label="Primary vehicle">
+                    <option value="sedan" selected>Sport sedan</option>
+                    <option value="suv">Urban SUV</option>
+                    <option value="van">Delivery van</option>
+                  </select>
+                </label>
               </div>
-              <p class="track-help">Dot spacing is speed at equal time steps. Click a graph while paused to jump to that time. Allow collisions to bounce elastically at ±20 m. Camera: Origin, Follow, or Stationary.</p>
+              <div class="control">
+                <div class="control-head"><span>Challenge tier</span></div>
+                <div class="presets" role="group" aria-label="Challenge difficulty">
+                  <button type="button" class="chip active" data-level="1">1 Recognition</button>
+                  <button type="button" class="chip" data-level="2">2 Interpretation</button>
+                  <button type="button" class="chip" data-level="3">3 Translation</button>
+                  <button type="button" class="chip" data-level="4">4 Multi-object</button>
+                </div>
+              </div>
+              <p class="track-help">Every picture reads the same clock. Click a graph, table row, or motion-diagram dot to scrub. Tangent and area tools hide during Challenge until you check. This lab is horizontal — there is no g and no planet selector.</p>
             </div>
           </section>
 
@@ -859,8 +950,20 @@ export function sim13Page() {
                   <dt>Area under v vs. t</dt>
                   <dd id="read-area-v">0.00 m</dd>
                 </div>
+                <div>
+                  <dt>Interval distance</dt>
+                  <dd id="read-area-d">0.00 m</dd>
+                </div>
+                <div>
+                  <dt>Area under a vs. t</dt>
+                  <dd id="read-area-a">0.00 m/s</dd>
+                </div>
+                <div>
+                  <dt>Live x(t)</dt>
+                  <dd id="read-eq-x">x = x₀ + v₀t + ½at²</dd>
+                </div>
               </dl>
-              <p class="caption">Slope of x–t is velocity. Slope of v–t is acceleration. Signed area under v–t is displacement.</p>
+              <p class="caption">Slope of x–t is velocity. Slope of v–t is acceleration. Signed area under v–t is displacement; unsigned area is distance.</p>
               <p id="debug-line" class="debug" hidden></p>
             </section>
 
@@ -872,8 +975,14 @@ export function sim13Page() {
         <section class="lab-bottom" id="wrap-diagram">
           <div class="graph-wrap diagram-wrap">
             <h2>Motion diagram</h2>
-            <canvas id="diagram-canvas" width="960" height="160" aria-label="Motion diagram with equal time intervals"></canvas>
-            <p class="caption">Each dot is the position 0.50 s after the previous dot. Equal spacing means constant speed; growing gaps mean speeding up. The diamond is now.</p>
+            <canvas id="diagram-canvas" width="960" height="180" aria-label="Motion diagram with equal time intervals"></canvas>
+            <p class="caption">Each dot is one sample later. Equal spacing means constant speed; growing gaps mean speeding up. Return-path dots sit on a second row. Click a dot to scrub.</p>
+            <div class="presets" role="group" aria-label="Diagram sampling interval">
+              <button type="button" class="chip" data-sample="0.25">Δt 0.25 s</button>
+              <button type="button" class="chip active" data-sample="0.5">0.5 s</button>
+              <button type="button" class="chip" data-sample="1">1.0 s</button>
+              <button type="button" class="chip" data-sample="2">2.0 s</button>
+            </div>
           </div>
         </section>
 
@@ -887,20 +996,42 @@ export function sim13Page() {
             <div class="graph-wrap" id="wrap-x">
               <h2>Position vs. time</h2>
               <canvas id="graph-xt" width="640" height="240" aria-label="Position versus time"></canvas>
-              <p class="caption">Slope = velocity. A curve means velocity is changing.</p>
+              <p class="caption">Tangent slope = instantaneous velocity. Secant = average velocity Δx/Δt.</p>
             </div>
             <div class="graph-wrap" id="wrap-v">
               <h2>Velocity vs. time</h2>
               <canvas id="graph-vt" width="640" height="240" aria-label="Velocity versus time"></canvas>
-              <p class="caption">Slope = acceleration. Signed area under the curve = displacement.</p>
+              <p class="caption">Slope = acceleration. Teal area is +Δx; coral area is −Δx.</p>
             </div>
             <div class="graph-wrap" id="wrap-a">
               <h2>Acceleration vs. time</h2>
               <canvas id="graph-at" width="640" height="240" aria-label="Acceleration versus time"></canvas>
-              <p class="caption">Constant acceleration is a horizontal line. Zero acceleration sits on the time axis.</p>
+              <p class="caption">Signed area under a(t) is Δv. A step means piecewise acceleration.</p>
             </div>
           </div>
         </section>
+
+        <section class="lab-bottom" id="data-table">
+          <div class="card-head">
+            <h2>Synchronized data table</h2>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table" id="motion-data-table">
+              <thead>
+                <tr>
+                  <th>t (s)</th>
+                  <th>x (m)</th>
+                  <th>v (m/s)</th>
+                  <th>a (m/s²)</th>
+                </tr>
+              </thead>
+              <tbody id="data-table-body"></tbody>
+            </table>
+          </div>
+          <p class="caption">Click a row to scrub the shared clock. Sampling matches the motion-diagram interval.</p>
+        </section>
+
+        <div id="translate-host"></div>
 
         ${trialSection({
           rangeTitle: "Your Trials · Distance vs. Displacement",
@@ -925,6 +1056,7 @@ export function sim13Page() {
               eqVar("t", "Δt", "equal time between dots", "s"),
               eqVar("v", "speed", "how far the next gap stretches", "m/s"),
             ],
+            derive: DERIVES.motionSpacing,
           },
           {
             title: "Slopes and area",
@@ -941,6 +1073,7 @@ export function sim13Page() {
               eqVar("a", "a", "acceleration — slope of v vs. t", "m/s²"),
               eqVar("t", "t", "time", "s"),
             ],
+            derive: DERIVES.slopesAndArea,
           },
           {
             title: "Speeding up vs. slowing down",
@@ -967,6 +1100,8 @@ export function sim13Page() {
         ],
         fit: `<p>Live graphs are the motion itself. Recorded D vs. Δx should still respect D ≥ |Δx|.</p>`,
       })}
+
+      <div id="panel-story" class="vn-story-panel" role="tabpanel" aria-labelledby="tab-btn-story" hidden></div>
     </section>
   `;
 }
@@ -978,7 +1113,7 @@ export function sim14Page() {
         <div>
           <p class="kicker">Unit 1 · Simulation 1.4</p>
           <h1>Reference Frames and Relative Motion</h1>
-          <p class="objective">Learning objective: Describe the same one-dimensional motion from the ground and from moving observers using relative position and velocity.</p>
+          <p class="objective">Learning objective: Observe how position and velocity depend on the chosen inertial frame, while time intervals and relative acceleration stay invariant.</p>
           <p class="sim-nav"><a href="/simulations/module-1/1-3" data-link>← 1.3</a> · <a href="/simulations/module-1" data-link>Module 1</a> · <a href="/simulations/module-1/1-5">1.5 →</a></p>
         </div>
         <div class="sim-toolbar">
@@ -986,16 +1121,21 @@ export function sim14Page() {
         </div>
       </header>
 
-      ${labTablist()}
+      ${labTablist({ story: true })}
+      <div id="visual-mode-host"></div>
 
       <div id="panel-lab" role="tabpanel" aria-labelledby="tab-btn-lab">
         <div class="workspace">
-          <section class="stage track-stage motion-stage relative-stage" aria-label="Two objects in a chosen reference frame">
-            <canvas id="axis-canvas" width="960" height="320" aria-label="Objects A and B on a one-dimensional axis"></canvas>
+          <section class="stage track-stage motion-stage relative-stage" aria-label="Inertial reference frames and relative motion">
+            <canvas id="axis-canvas" width="960" height="440" aria-label="Reference-frame scene"></canvas>
             <div class="transport">
               <button type="button" class="btn primary" id="btn-play">Play</button>
               <button type="button" class="btn" id="btn-pause" disabled>Pause</button>
               <button type="button" class="btn" id="btn-step">Step +0.1 s</button>
+              <label class="scrubber">
+                <span class="sr-only">Time</span>
+                <input id="time-scrubber" type="range" min="0" max="14" step="0.01" value="0" aria-label="Scrub simulation time" />
+              </label>
               <span class="transport-gap"></span>
               <label class="switch light">
                 <input id="auto-record" type="checkbox" />
@@ -1006,23 +1146,27 @@ export function sim14Page() {
               <button type="button" class="btn" id="btn-clear" hidden>Clear Trials</button>
             </div>
             <div class="track-controls">
-              <div class="control">
-                <div class="control-head"><span>Reference frame</span></div>
-                <div class="presets" role="radiogroup" aria-label="Reference frame">
-                  <button type="button" class="chip active" data-frame="ground">Ground</button>
-                  <button type="button" class="chip" data-frame="A">Object A</button>
-                  <button type="button" class="chip" data-frame="B">Object B</button>
+              <div class="control observer-frame-control">
+                <div class="control-head"><span>Observer Reference Frame</span></div>
+                <div class="presets observer-frame-bar" id="observer-frame-bar" role="radiogroup" aria-label="Observer reference frame">
+                  <button type="button" class="chip active" data-frame-slot="0">Ground Frame</button>
+                  <button type="button" class="chip" data-frame-slot="1">Walkway Frame</button>
+                  <button type="button" class="chip" data-frame-slot="2">Passenger Frame</button>
                 </div>
               </div>
               <div class="control">
                 <div class="control-head"><span>Presets</span></div>
-                <div class="presets" role="group" aria-label="Relative motion presets">
-                  <button type="button" class="chip" data-preset="same-v">Same velocity</button>
-                  <button type="button" class="chip" data-preset="a-faster">A faster</button>
-                  <button type="button" class="chip" data-preset="b-faster">B faster</button>
-                  <button type="button" class="chip" data-preset="opposite">Opposite directions</button>
-                  <button type="button" class="chip" data-preset="b-still">B stationary</button>
-                  <button type="button" class="chip" data-preset="a-observer">A as observer</button>
+                <div class="presets" id="preset-bar" role="group" aria-label="Relative motion presets">
+                  <button type="button" class="chip" data-preset="with-walkway">Walk with belt</button>
+                  <button type="button" class="chip" data-preset="against-walkway">Walk against</button>
+                  <button type="button" class="chip" data-preset="stand-on-belt">Stand on belt</button>
+                  <button type="button" class="chip" data-preset="straight-east">Head east</button>
+                  <button type="button" class="chip" data-preset="crab-zero">Zero drift</button>
+                  <button type="button" class="chip" data-preset="safe-capture">Safe capture</button>
+                  <button type="button" class="chip" data-preset="inelastic-capture">Inelastic capture</button>
+                  <button type="button" class="chip classic-only" data-preset="same-v">Same velocity</button>
+                  <button type="button" class="chip classic-only" data-preset="a-faster">A faster</button>
+                  <button type="button" class="chip classic-only" data-preset="opposite">Opposite</button>
                 </div>
               </div>
               <div class="control">
@@ -1035,8 +1179,8 @@ export function sim14Page() {
                   <button type="button" class="chip" data-speed="4">4×</button>
                 </div>
               </div>
-              ${cameraModeControls(2)}
-              <div class="nudge-row motion-inputs">
+              <div id="classic-camera" hidden>${cameraModeControls(2)}</div>
+              <div class="nudge-row motion-inputs" id="classic-controls" hidden>
                 <label class="pos-input">
                   x₀ of A
                   <input id="xa-input" type="number" step="0.5" value="0" aria-label="Initial position of A in meters" />
@@ -1057,13 +1201,152 @@ export function sim14Page() {
                   <input id="vb-input" type="number" step="0.5" value="5" aria-label="Velocity of B in meters per second" />
                   <span>m/s</span>
                 </label>
+              </div>
+              <div class="scene-control-stack" id="airport-controls">
+                <div class="nudge-row motion-inputs">
+                  <label class="pos-input">
+                    v<sub>PW</sub>
+                    <input id="vpw-input" type="number" step="0.1" value="1.5" aria-label="Passenger velocity relative to walkway" />
+                    <span>m/s</span>
+                  </label>
+                  <label class="pos-input">
+                    v<sub>WG</sub>
+                    <input id="vwg-input" type="number" step="0.1" value="2" aria-label="Walkway velocity relative to ground" />
+                    <span>m/s</span>
+                  </label>
+                  <label class="pos-input">
+                    x₀ passenger
+                    <input id="xp0-input" type="number" step="0.5" value="-8" aria-label="Passenger initial position" />
+                    <span>m</span>
+                  </label>
+                </div>
+                <div class="nudge-row motion-inputs">
+                  <label class="pos-input">
+                    x₀ staff
+                    <input id="xs0-input" type="number" step="0.5" value="-4" aria-label="Staff initial position" />
+                    <span>m</span>
+                  </label>
+                  <label class="pos-input">
+                    v<sub>OG</sub>
+                    <input id="vog-input" type="number" step="0.1" value="1.2" aria-label="Staff velocity relative to ground" />
+                    <span>m/s</span>
+                  </label>
+                </div>
+              </div>
+              <div class="scene-control-stack" id="ferry-controls" hidden>
+                <div class="nudge-row motion-inputs">
+                  <label class="pos-input">
+                    v<sub>BW</sub>
+                    <input id="vbw-input" type="number" step="0.1" min="0.5" max="10" value="4" aria-label="Boat speed relative to water" />
+                    <span>m/s</span>
+                  </label>
+                  <label class="pos-input">
+                    Heading θ
+                    <input id="heading-input" type="number" step="1" min="-80" max="80" value="0" aria-label="Boat heading in degrees from east toward north" />
+                    <span>°</span>
+                  </label>
+                  <label class="pos-input">
+                    v<sub>WS</sub>
+                    <input id="vws-input" type="number" step="0.1" min="0" max="8" value="2" aria-label="Current speed downstream" />
+                    <span>m/s</span>
+                  </label>
+                  <button type="button" class="btn ghost" id="btn-crab">Crab for zero drift</button>
+                </div>
+                <div class="nudge-row motion-inputs">
+                  <label class="pos-input">
+                    x₀ boat
+                    <input id="xf0-input" type="number" step="0.5" value="0" aria-label="Boat initial x position" />
+                    <span>m</span>
+                  </label>
+                  <label class="pos-input">
+                    y₀ boat
+                    <input id="yf0-input" type="number" step="0.5" value="0" aria-label="Boat initial y position" />
+                    <span>m</span>
+                  </label>
+                </div>
+              </div>
+              <div class="scene-control-stack" id="docking-controls" hidden>
+                <div class="nudge-row motion-inputs">
+                  <label class="pos-input">
+                    v<sub>CG,x</sub>
+                    <input id="vcgx-input" type="number" step="0.1" value="2.8" aria-label="Craft inertial velocity x" />
+                    <span>m/s</span>
+                  </label>
+                  <label class="pos-input">
+                    v<sub>CG,y</sub>
+                    <input id="vcgy-input" type="number" step="0.05" value="0" aria-label="Craft inertial velocity y" />
+                    <span>m/s</span>
+                  </label>
+                  <label class="pos-input">
+                    x₀ craft
+                    <input id="xc0-input" type="number" step="0.5" value="0" aria-label="Craft initial x position" />
+                    <span>m</span>
+                  </label>
+                  <label class="pos-input">
+                    y₀ craft
+                    <input id="yc0-input" type="number" step="0.5" value="0" aria-label="Craft initial y position" />
+                    <span>m</span>
+                  </label>
+                  <label class="pos-input">
+                    m<sub>C</sub>
+                    <input id="mc-input" type="number" step="0.5" min="0.1" value="4" aria-label="Craft mass in kilograms" />
+                    <span>kg</span>
+                  </label>
+                </div>
+                <div class="nudge-row motion-inputs">
+                  <label class="pos-input">
+                    v<sub>SG,x</sub>
+                    <input id="vsgx-input" type="number" step="0.1" value="2" aria-label="Station inertial velocity x" />
+                    <span>m/s</span>
+                  </label>
+                  <label class="pos-input">
+                    v<sub>SG,y</sub>
+                    <input id="vsgy-input" type="number" step="0.05" value="0" aria-label="Station inertial velocity y" />
+                    <span>m/s</span>
+                  </label>
+                  <label class="pos-input">
+                    x₀ station
+                    <input id="xstation-input" type="number" step="0.5" value="40" aria-label="Station initial x position" />
+                    <span>m</span>
+                  </label>
+                  <label class="pos-input">
+                    y₀ station
+                    <input id="ys0-input" type="number" step="0.5" value="0" aria-label="Station initial y position" />
+                    <span>m</span>
+                  </label>
+                  <label class="pos-input">
+                    m<sub>S</sub>
+                    <input id="ms-input" type="number" step="0.5" min="0.1" value="12" aria-label="Station mass in kilograms" />
+                    <span>kg</span>
+                  </label>
+                </div>
+                <div class="nudge-row motion-inputs">
+                  <label class="switch light"><input id="toggle-collision" type="checkbox" /> Allow collision</label>
+                  <button type="button" class="btn ghost" id="rcs-neg-x" aria-label="Fire RCS minus x">RCS −x</button>
+                  <button type="button" class="btn ghost" id="rcs-pos-x" aria-label="Fire RCS plus x">RCS +x</button>
+                  <button type="button" class="btn ghost" id="rcs-neg-y" aria-label="Fire RCS minus y">RCS −y</button>
+                  <button type="button" class="btn ghost" id="rcs-pos-y" aria-label="Fire RCS plus y">RCS +y</button>
+                </div>
+              </div>
+              <div class="nudge-row motion-inputs">
                 <label class="pos-input">
                   Duration
-                  <input id="duration-input" type="number" step="1" min="1" max="20" value="10" aria-label="Simulation duration in seconds" />
+                  <input id="duration-input" type="number" step="1" min="2" max="60" value="14" aria-label="Simulation duration in seconds" />
                   <span>s</span>
                 </label>
+                <label class="switch light"><input id="toggle-diagram" type="checkbox" checked /> Motion diagram</label>
+                <label class="switch light"><input id="toggle-vectors" type="checkbox" checked /> Velocity arrows</label>
               </div>
-              <p class="track-help">Switch frames while the motion runs. A and B pass through each other. Drag either object at t = 0 to set its starting position. Camera: Fit objects keeps both on screen; Origin also holds x = 0; Stationary freezes the window.</p>
+              <div class="control" id="challenge-tiers">
+                <div class="control-head"><span>Experiments</span></div>
+                <div class="presets" role="group" aria-label="Classic experiments">
+                  <button type="button" class="chip active" data-level="1">1 · Galilean addition</button>
+                  <button type="button" class="chip" data-level="2">2 · Apparent velocity</button>
+                  <button type="button" class="chip" data-level="3">3 · Velocity triangle</button>
+                  <button type="button" class="chip" data-level="4">4 · Relative closing</button>
+                </div>
+              </div>
+              <p class="track-help">Inertial frames only — there is no g and no planetary selector. Switching the observer subtracts v<sub>O</sub> from every world velocity. Δt and relative acceleration stay the same.</p>
             </div>
           </section>
 
@@ -1073,54 +1356,42 @@ export function sim14Page() {
                 <h2>This frame</h2>
                 ${teacherSwitch()}
               </div>
-              <p class="caption" id="frame-note">Positions and velocities below are relative to the ground.</p>
+              <p class="caption" id="frame-note">Positions and velocities below are relative to the selected observer.</p>
               <dl class="metrics metrics-wide">
                 <div>
                   <dt>Current frame</dt>
-                  <dd id="read-frame">Ground</dd>
+                  <dd id="read-frame">Ground Frame</dd>
                 </div>
                 <div>
                   <dt>Time</dt>
                   <dd id="read-t">0.00 s</dd>
                 </div>
                 <div>
-                  <dt>A position</dt>
-                  <dd id="read-xa">0.00 m</dd>
+                  <dt>Position in this frame</dt>
+                  <dd id="read-x">−8.00 m</dd>
                 </div>
                 <div>
-                  <dt>A velocity</dt>
-                  <dd id="read-va">+5.00 m/s</dd>
+                  <dt>Velocity in this frame</dt>
+                  <dd id="read-v">+3.50 m/s</dd>
                 </div>
                 <div>
-                  <dt>B position</dt>
-                  <dd id="read-xb">+10.00 m</dd>
+                  <dt>Acceleration</dt>
+                  <dd id="read-a">0.00 m/s²</dd>
                 </div>
                 <div>
-                  <dt>B velocity</dt>
-                  <dd id="read-vb">+5.00 m/s</dd>
+                  <dt id="read-rel-label">v<sub>PG</sub> = v<sub>PW</sub> + v<sub>WG</sub></dt>
+                  <dd id="read-rel">+3.50 m/s</dd>
                 </div>
                 <div>
-                  <dt>x<sub>A/B</sub></dt>
-                  <dd id="read-xab">−10.00 m</dd>
+                  <dt>Secondary (this frame)</dt>
+                  <dd id="read-extra">+1.20 m/s</dd>
                 </div>
                 <div>
-                  <dt>v<sub>A/B</sub></dt>
-                  <dd id="read-vab">0.00 m/s</dd>
-                </div>
-                <div>
-                  <dt>x<sub>B/A</sub></dt>
-                  <dd id="read-xba">+10.00 m</dd>
-                </div>
-                <div>
-                  <dt>v<sub>B/A</sub></dt>
-                  <dd id="read-vba">0.00 m/s</dd>
-                </div>
-                <div>
-                  <dt>Time to meeting</dt>
-                  <dd id="read-meet">No future meeting within the current conditions.</dd>
+                  <dt>Invariant</dt>
+                  <dd id="read-meet">Δt unchanged · a_rel = 0</dd>
                 </div>
               </dl>
-              <p class="caption">v<sub>A/B</sub> = v<sub>A</sub> − v<sub>B</sub>. The physical event does not change when you switch frames.</p>
+              <p class="caption">v<sub>i,O</sub> = v<sub>i,ground</sub> − v<sub>O,ground</sub>. The event does not change when you switch frames.</p>
               <p id="debug-line" class="debug" hidden></p>
             </section>
 
@@ -1132,77 +1403,127 @@ export function sim14Page() {
         <section class="lab-bottom">
           <div class="graph-wrap diagram-wrap">
             <h2>Motion diagram in this frame</h2>
-            <canvas id="diagram-canvas" width="960" height="160" aria-label="Motion diagrams for A and B in the selected frame"></canvas>
-            <p class="caption">Equal time steps. In a moving object's frame that object stays at x = 0 and the other object's spacing is relative speed.</p>
+            <canvas id="diagram-canvas" width="960" height="160" aria-label="Motion diagram in the selected observer frame"></canvas>
+            <p class="caption">Equal time steps. Switching the observer changes dot spacing because the slope of x(t) is velocity in that frame.</p>
           </div>
         </section>
 
         <section class="lab-bottom motion-graphs">
           <div class="graphs graphs-three">
-            <div class="graph-wrap">
-              <h2>Relative position vs. time</h2>
-              <canvas id="graph-xt" width="640" height="240" aria-label="Position of A relative to B versus time"></canvas>
-              <p class="caption">x<sub>A/B</sub> vs. t. Slope = v<sub>A/B</sub>. Click while paused to jump to that time.</p>
+            <div class="graph-wrap" id="wrap-xt">
+              <h2>x(t) in this frame</h2>
+              <canvas id="graph-xt" width="640" height="240" aria-label="Position versus time in the selected observer frame"></canvas>
+              <p class="caption">Slope is the apparent velocity. A stationary object in this frame is a horizontal line.</p>
             </div>
-            <div class="graph-wrap">
-              <h2>Relative velocity vs. time</h2>
-              <canvas id="graph-vt" width="640" height="240" aria-label="Velocity of A relative to B versus time"></canvas>
-              <p class="caption">For constant ground velocities this graph is a horizontal line at v<sub>A</sub> − v<sub>B</sub>.</p>
+            <div class="graph-wrap" id="wrap-vt">
+              <h2>v(t) in this frame</h2>
+              <canvas id="graph-vt" width="640" height="240" aria-label="Velocity versus time in the selected observer frame"></canvas>
+              <p class="caption">Inertial frames keep this a horizontal line. Switching observers jumps the line without changing the event.</p>
             </div>
-            <div class="graph-wrap">
-              <h2>Position in this frame vs. time</h2>
-              <canvas id="graph-frame" width="640" height="240" aria-label="Positions of A and B in the selected reference frame versus time"></canvas>
-              <p class="caption">Switch to Object A: A stays at x = 0 and B’s graph is x<sub>B</sub> − x<sub>A</sub>.</p>
+            <div class="graph-wrap" id="wrap-at">
+              <h2>a(t) in this frame</h2>
+              <canvas id="graph-at" width="640" height="240" aria-label="Acceleration versus time in the selected observer frame"></canvas>
+              <p class="caption">Relative acceleration between inertial frames is zero. a(t) stays on the axis.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="lab-bottom">
+          <div class="table-wrap">
+            <div class="table-head">
+              <h2>Data table (this frame)</h2>
+              <p class="muted">Rows share the lab clock. Click a row to scrub.</p>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr><th>t (s)</th><th>x (m)</th><th>v (m/s)</th><th>a (m/s²)</th></tr>
+                </thead>
+                <tbody id="data-table-body"></tbody>
+              </table>
             </div>
           </div>
         </section>
 
         ${trialSection({
-          rangeTitle: "Your Trials · Relative Position vs. Relative Velocity",
-          heightTitle: "Your Trials · Separation vs. Time",
-          rangeCaption: "A snapshot of x_A/B is not determined by v_A/B alone. When v_A/B = 0 the gap stays constant even if both still move relative to the ground.",
-          heightCaption: "Turn on Show exact identity to overlay s = |x_A/B(0) + v_A/B t| as a solid V. A straight fit only holds until they meet.",
-          columns: ["Trial", "Frame", "t", "x_A", "v_A", "x_B", "v_B", "v_A/B"],
+          rangeTitle: "Your Trials · Apparent velocity vs. Frame",
+          heightTitle: "Your Trials · Position vs. Time",
+          rangeCaption: "The same world motion plots as different (v, x) pairs once the observer changes. Relative acceleration stays zero.",
+          heightCaption: "Identity overlay: x = x₀ + v t in the active frame.",
+          columns: ["Trial", "Scene", "Frame", "t", "x", "v", "a", "rel"],
           emptyCols: 8,
         })}
       </div>
 
       ${theoryPage({
         title: "Motion is measured from a frame",
-        lead: "Changing frames changes the numbers, not the event.",
+        lead: "Changing inertial observers changes the numbers, not the event. Time intervals and relative accelerations stay invariant.",
         cards: [
           {
-            title: "Relative velocity",
-            anim: "relative-velocity",
-            caption: `${S.v("Teal ground velocities")} minus each other give ${S.a("orange v_A/B")} — how fast A looks from B.`,
-            eq: eqLines(`${S.v("v")}<sub>A/B</sub> = ${S.v("v")}<sub>A</sub> − ${S.v("v")}<sub>B</sub>`),
+            title: "Galilean addition on the walkway",
+            anim: "galilean-walkway",
+            caption: `${S.v("Teal v_PW")} plus ${S.a("amber v_WG")} is ${S.dx("crimson v_PG")} — the passenger relative to the ground.`,
+            eq: eqLines(`${S.v("v")}<sub>PG</sub> = ${S.v("v")}<sub>PW</sub> + ${S.a("v")}<sub>WG</sub>`),
             vars: [
-              eqVar("v", "v_A", "velocity of A relative to the ground", "m/s"),
-              eqVar("v", "v_B", "velocity of B relative to the ground", "m/s"),
-              eqVar("a", "v_A/B", "velocity of A as seen from B", "m/s"),
+              eqVar("v", "v_PW", "passenger relative to walkway", "m/s"),
+              eqVar("a", "v_WG", "walkway relative to ground", "m/s"),
+              eqVar("dx", "v_PG", "passenger relative to ground", "m/s"),
             ],
+            derive: DERIVES.galileanWalkway,
+          },
+          {
+            title: "River crossing triangle",
+            anim: "river-triangle",
+            caption: `${S.v("Boat through water")} tip-to-tail with ${S.a("current")} gives ${S.dx("boat vs shore")}.`,
+            eq: eqLines(`${S.v("v")}<sub>BS</sub> = ${S.v("v")}<sub>BW</sub> + ${S.a("v")}<sub>WS</sub>`),
+            vars: [
+              eqVar("v", "v_BW", "boat relative to water", "m/s"),
+              eqVar("a", "v_WS", "water relative to shore", "m/s"),
+              eqVar("dx", "v_BS", "boat relative to shore", "m/s"),
+            ],
+            derive: DERIVES.riverTriangle,
+          },
+          {
+            title: "Docking relative velocity",
+            anim: "docking-rel",
+            caption: `${S.v("Craft inertial")} minus ${S.a("station inertial")} is ${S.dx("closing speed")}. Capture is safe at ≤ 1.0 m/s.`,
+            eq: eqLines(`${S.v("v")}<sub>CS</sub> = ${S.v("v")}<sub>CG</sub> − ${S.a("v")}<sub>SG</sub>`),
+            vars: [
+              eqVar("v", "v_CG", "craft relative to inertial grid", "m/s"),
+              eqVar("a", "v_SG", "station relative to inertial grid", "m/s"),
+              eqVar("dx", "v_CS", "craft relative to station", "m/s"),
+            ],
+            derive: DERIVES.dockingRel,
           },
           {
             title: "Same velocity, two stories",
             anim: "same-v-two-frames",
-            caption: `On the ground both move. In A’s frame, ${S.k("v_A/B = 0")} so B sits still. Both are correct.`,
-            eq: eqLines(`${S.v("v")}<sub>A</sub> = ${S.v("v")}<sub>B</sub> ⇒ ${S.v("v")}<sub>A/B</sub> = 0`),
+            caption: `On the ground both move. In the walkway frame the belt is still and only the walking velocity remains.`,
+            eq: eqLines(`${S.v("v")}<sub>i,O</sub> = ${S.v("v")}<sub>i</sub> − ${S.v("v")}<sub>O</sub>`),
             vars: [
-              eqVar("v", "v_A", "A relative to the ground", "m/s"),
-              eqVar("v", "v_B", "B relative to the ground", "m/s"),
-              eqVar("k", "v_A/B", "relative velocity in A’s frame", "m/s"),
+              eqVar("v", "v_i", "object vs ground", "m/s"),
+              eqVar("a", "v_O", "observer vs ground", "m/s"),
+              eqVar("k", "v_iO", "object vs observer", "m/s"),
             ],
+            derive: DERIVES.sameVTwoFrames,
           },
         ],
         graphs: [
           {
-            id: "xab-vs-t",
-            title: "x_A/B vs. t",
-            caption: "Relative position changes at constant v_A/B. This example is x_A/B = 12 − 5t.",
+            id: "xt-ground-frame",
+            title: "x(t) Ground Frame",
+            caption: "Passenger on the belt: slope = v_PW + v_WG = 3.5 m/s.",
+          },
+          {
+            id: "xt-walkway-frame",
+            title: "x(t) Walkway Frame",
+            caption: "Same walk. Slope collapses to v_PW = 1.5 m/s because the belt is the observer.",
           },
         ],
-        fit: `<p>Separation vs. time is a V that touches zero at the meeting. After they pass, a single straight fit looks worse.</p>`,
+        fit: `<p>Switching frames must change the slope of x(t) and the height of v(t) together. a(t) stays zero.</p>`,
       })}
+
+      <div id="panel-story" class="vn-story-panel" role="tabpanel" aria-labelledby="tab-btn-story" hidden></div>
     </section>
   `;
 }
@@ -1373,6 +1694,7 @@ export function sim21Page() {
               eqVar("m", "m_i", "mass of each piece", "kg"),
               eqVar("x", "x_i", "position of each piece", "m"),
             ],
+            derive: DERIVES.centerOfMass,
           },
           {
             title: "Internal vs. external",
@@ -1384,6 +1706,7 @@ export function sim21Page() {
               eqVar("m", "M", "total mass Σ m_i", "kg"),
               eqVar("a", "a_CM", "acceleration of the center of mass", "m/s²"),
             ],
+            derive: DERIVES.fextMacm,
           },
         ],
         graphs: [
@@ -1837,6 +2160,7 @@ export function sim23Page() {
               eqVar("f", "F", "net force on that object", "N"),
               eqVar("m", "m", "that object’s mass", "kg"),
             ],
+            derive: DERIVES.equalFUnequalA,
           },
         ],
         graphs: [
@@ -2085,6 +2409,7 @@ export function sim24Page() {
               eqVar("a", "a", "acceleration", "m/s²"),
               eqVar("v", "v", "velocity — stays if a = 0", "m/s"),
             ],
+            derive: DERIVES.firstLawChain,
           },
           {
             title: "Balanced forces are still forces",
@@ -2596,6 +2921,7 @@ export function sim26Page() {
               eqVar("f", "F_g", "same size on both objects", "N"),
               eqVar("m", "m", "that object’s mass", "kg"),
             ],
+            derive: DERIVES.gFromGravity,
           },
         ],
         graphs: [
@@ -2835,6 +3161,7 @@ export function sim27Page() {
               eqVar("mu", "μ_s, μ_k", "static and kinetic coefficients"),
               eqVar("n", "N", "normal force", "N"),
             ],
+            derive: DERIVES.staticKinetic,
           },
           {
             title: "Net force is still ma",
@@ -2847,6 +3174,7 @@ export function sim27Page() {
               eqVar("f", "F_net", "leftover horizontal force", "N"),
               eqVar("m", "m", "mass of the block", "kg"),
             ],
+            derive: DERIVES.fnetAppFriction,
           },
         ],
         graphs: [
@@ -3093,6 +3421,7 @@ export function sim28Page() {
               eqVar("m", "m", "mass on the spring", "kg"),
               eqVar("k", "k", "spring stiffness", "N/m"),
             ],
+            derive: DERIVES.periodSpring,
           },
         ],
         graphs: [
@@ -3351,6 +3680,7 @@ export function sim29Page() {
               eqVar("v", "v", "tangential speed", "m/s"),
               eqVar("r", "r", "radius of the circle", "m"),
             ],
+            derive: DERIVES.centripetalA,
           },
           {
             title: "Double v, quadruple ac",
@@ -3363,6 +3693,7 @@ export function sim29Page() {
               eqVar("v", "v", "tangential speed", "m/s"),
               eqVar("r", "r", "radius", "m"),
             ],
+            derive: DERIVES.centripetalF,
           },
         ],
         graphs: [
@@ -3606,6 +3937,7 @@ export function sim31Page() {
               eqVar("m", "m", "mass", "kg"),
               eqVar("v", "v", "speed", "m/s"),
             ],
+            derive: DERIVES.workEnergy,
           },
         ],
         graphs: [
@@ -3634,7 +3966,7 @@ export function sim32Page() {
           <p class="kicker">Unit 3 · Simulation 3.2</p>
           <h1>Work by Variable Forces</h1>
           <p class="objective">Learning objective: When force changes with position, work is the signed area under an Fₓ-versus-x graph, W = ∫ Fₓ(x) dx. Net work still equals ΔK, and kinetic energy is never negative.</p>
-          <p class="sim-nav"><a href="/simulations/module-3/3-1" data-link>← 3.1</a> · <a href="/simulations/module-3" data-link>Module 3</a> · <span class="muted">3.3 coming</span></p>
+          <p class="sim-nav"><a href="/simulations/module-3/3-1" data-link>← 3.1</a> · <a href="/simulations/module-3" data-link>Module 3</a> · <a href="/simulations/module-3/3-3" data-link>3.3 →</a></p>
         </div>
         <div class="sim-toolbar">
           ${labIconToolbar()}
@@ -3839,7 +4171,7 @@ export function sim32Page() {
             <div class="conn-cards">
               <p class="conn-card">Previously: <a href="/simulations/module-3/3-1" data-link>Review 3.1</a> — for a constant force, W = Fd cosθ and W_net = ΔK. This lab keeps the theorem and generalizes the work calculation.</p>
               <p class="conn-card">Previously: <a href="/simulations/module-2/2-8" data-link>Review 2.8</a> — a spring force F = −kx is the position-dependent case W = ∫ −kx dx.</p>
-              <p class="conn-card">Next: potential energy (3.3, coming) stores work done against conservative forces such as gravity and ideal springs.</p>
+              <p class="conn-card">Next: <a href="/simulations/module-3/3-3" data-link>Open 3.3</a> — work done against gravity or an ideal spring is stored as potential energy, Ug = mgh and Us = ½kx².</p>
             </div>
           </aside>
         </div>
@@ -3893,6 +4225,7 @@ export function sim32Page() {
               eqVar("f", "Fₓ", "force component along the path", "N"),
               eqVar("x", "x", "position along that path", "m"),
             ],
+            derive: DERIVES.workIntegral,
           },
           {
             title: "Signs can cancel",
@@ -3904,6 +4237,7 @@ export function sim32Page() {
               eqVar("a", "W₋", "negative area, slowing down", "J"),
               eqVar("k", "ΔK", "change in kinetic energy", "J"),
             ],
+            derive: DERIVES.signedAreaDk,
           },
         ],
         graphs: [
@@ -3919,6 +4253,231 @@ export function sim32Page() {
           },
         ],
         fit: `<p>Changing only the interval on one graph changes W. ΔK vs W_net still hugs the identity.</p>`,
+      })}
+    </section>
+  `;
+}
+
+export function sim33Page() {
+  return `
+    <section class="sim-shell">
+      <header class="sim-header">
+        <div>
+          <p class="kicker">Unit 3 · Simulation 3.3</p>
+          <h1>Potential Energy</h1>
+          <p class="objective">Learning objective: Gravitational potential energy is U<sub>g</sub> = mgh relative to a chosen zero. Elastic potential energy is U<sub>s</sub> = ½kx² measured from equilibrium. Potential energy is a scalar, not a force.</p>
+          <p class="sim-nav"><a href="/simulations/module-3/3-2" data-link>← 3.2</a> · <a href="/simulations/module-3" data-link>Module 3</a> · <span class="muted">3.4 coming</span></p>
+        </div>
+        <div class="sim-toolbar">
+          ${labIconToolbar()}
+        </div>
+      </header>
+
+      ${labTablist()}
+      <div id="visual-mode-host"></div>
+
+      <div id="panel-lab" role="tabpanel" aria-labelledby="tab-btn-lab">
+        <div class="workspace">
+          <section class="stage track-stage motion-stage firstlaw-stage work-stage pe-stage" aria-label="Potential energy lab" id="simulation-canvas">
+            <canvas id="axis-canvas" width="960" height="420" aria-label="Cave, slingshot, or dam scene showing stored potential energy"></canvas>
+            <div class="transport" id="playback-controls">
+              <button type="button" class="btn primary" id="btn-play">Play</button>
+              <button type="button" class="btn" id="btn-pause" disabled>Pause</button>
+              <button type="button" class="btn" id="btn-step">Step +0.1 s</button>
+              <span class="transport-gap"></span>
+              <label class="switch light">
+                <input id="auto-record" type="checkbox" />
+                Auto-record
+              </label>
+              <button type="button" class="btn" id="btn-reset-run">Reset</button>
+              <button type="button" class="btn" id="btn-record">Record Trial</button>
+              <button type="button" class="btn" id="btn-clear" hidden>Clear Trials</button>
+            </div>
+            <div class="track-controls">
+              <div class="control" id="scenario-extras" hidden></div>
+              <div class="control" id="environment-selector">
+                <div class="control-head"><span>Environment</span></div>
+                <div class="presets" role="group" aria-label="Experimental environment">
+                  <button type="button" class="chip" data-environment="gravity">Gravitational</button>
+                  <button type="button" class="chip" data-environment="elastic">Elastic</button>
+                  <button type="button" class="chip" data-environment="compare">Compare systems</button>
+                </div>
+              </div>
+              <div class="control" id="gravity-config">
+                <div class="control-head"><span>Gravity setup</span></div>
+                <div class="presets" role="group" aria-label="Gravitational configuration">
+                  <button type="button" class="chip" data-gconfig="platform">Platform</button>
+                  <button type="button" class="chip" data-gconfig="incline">Incline</button>
+                </div>
+              </div>
+              <div class="control" id="scenario-selector">
+                <div class="control-head"><span>Experiments</span></div>
+                <div class="presets" role="group" aria-label="Built-in experiments">
+                  <button type="button" class="chip" data-experiment="mass-ug">1 · Mass vs Ug</button>
+                  <button type="button" class="chip" data-experiment="height-ug">2 · Height vs Ug</button>
+                  <button type="button" class="chip" data-experiment="spring-x">3 · Spring x</button>
+                  <button type="button" class="chip" data-experiment="spring-k">4 · Spring k</button>
+                  <button type="button" class="chip" data-experiment="compare">5 · Compare</button>
+                </div>
+              </div>
+              <div class="control" id="relationship-investigation">
+                <div class="control-head"><span>Investigation</span></div>
+                <div class="presets" role="group" aria-label="Investigation mode">
+                  <button type="button" class="chip" data-invest="off">Free explore</button>
+                  <button type="button" class="chip" data-invest="mass-ug">Mass vs Ug</button>
+                  <button type="button" class="chip" data-invest="height-ug">Height vs Ug</button>
+                  <button type="button" class="chip" data-invest="spring-x">x vs Us</button>
+                  <button type="button" class="chip" data-invest="spring-k">k vs Us</button>
+                  <button type="button" class="chip" data-invest="compare">Match energies</button>
+                </div>
+                <p class="track-help" id="invest-help">Vary one quantity while holding the others constant, then record trials.</p>
+                <div class="presets" id="invest-values" role="group" aria-label="Investigation values" hidden></div>
+              </div>
+              <div class="control">
+                <div class="control-head"><span>Playback speed</span></div>
+                <div class="presets" role="group" aria-label="Playback speed">
+                  <button type="button" class="chip" data-speed="0.25">0.25×</button>
+                  <button type="button" class="chip" data-speed="0.5">0.5×</button>
+                  <button type="button" class="chip" data-speed="1">1×</button>
+                  <button type="button" class="chip" data-speed="2">2×</button>
+                  <button type="button" class="chip" data-speed="4">4×</button>
+                </div>
+              </div>
+              <div class="nudge-row motion-inputs" id="gravity-controls">
+                <label class="pos-input" id="mass-control">Mass<input id="mass-input" type="number" min="0.5" max="20" step="0.1" value="2" aria-label="Object mass in kilograms" /><span>kg</span></label>
+                <label class="pos-input" id="height-control">Height<input id="height-input" type="number" min="0" max="30" step="0.1" value="5" aria-label="Vertical height in meters" /><span>m</span></label>
+                <label class="pos-input" id="gravity-control">g<input id="g-input" type="number" min="1" max="25" step="0.1" value="9.8" aria-label="Gravitational acceleration" /><span>m/s²</span></label>
+                <label class="pos-input" id="reference-control">h = 0<input id="href-input" type="number" min="0" max="30" step="0.1" value="0" aria-label="Reference height where potential energy is zero" /><span>m</span></label>
+                <label class="pos-input" id="incline-control" hidden>Incline<input id="incline-input" type="number" min="10" max="50" step="1" value="30" aria-label="Incline angle in degrees" /><span>°</span></label>
+              </div>
+              <div class="nudge-row motion-inputs" id="elastic-controls" hidden>
+                <label class="pos-input" id="spring-constant-control">k<input id="k-input" type="number" min="10" max="500" step="1" value="100" aria-label="Spring constant in newtons per meter" /><span>N/m</span></label>
+                <label class="pos-input" id="displacement-control">x<input id="x-input" type="number" min="-1" max="1" step="0.01" value="0.4" aria-label="Spring displacement from equilibrium in meters" /><span>m</span></label>
+                <label class="pos-input" id="spring-mass-control">Mass<input id="spring-mass-input" type="number" min="0.5" max="20" step="0.1" value="2" aria-label="Mass attached to the spring in kilograms" /><span>kg</span></label>
+              </div>
+              <div class="nudge-row motion-inputs fbd-toggles">
+                <label class="switch light" id="force-vector-toggle"><input id="toggle-vectors" type="checkbox" checked /> Force vectors</label>
+              </div>
+              <p class="track-help">Play scans the energy landscape. The object is held in place; this is not a free-fall or oscillation lab. U is a scalar — it never appears as a force arrow.</p>
+            </div>
+          </section>
+
+          <aside class="rail">
+            <section class="card values-card" id="force-readout">
+              <div class="card-head">
+                <h2>Potential energy</h2>
+                ${teacherSwitch()}
+              </div>
+              <div class="eq-status" id="eq-status" role="status">
+                <strong id="eq-label">GRAVITATIONAL</strong>
+                <span id="eq-net">Ug = 98.00 J</span>
+                <span id="eq-detail">Ug is measured from the dashed h = 0 line.</span>
+              </div>
+              <div class="energy-meter" id="energy-meter" aria-label="Potential energy meter">
+                <div class="energy-meter-fill" id="energy-meter-fill"></div>
+                <span class="energy-meter-label" id="energy-meter-label">98.00 J</span>
+              </div>
+              <dl class="metrics metrics-wide" id="physics-readouts">
+                <div><dt>U<sub>g</sub></dt><dd id="read-ug">98.00 J</dd></div>
+                <div><dt>U<sub>s</sub></dt><dd id="read-us">8.00 J</dd></div>
+                <div><dt>m</dt><dd id="read-m">2.00 kg</dd></div>
+                <div><dt>h</dt><dd id="read-h">5.00 m</dd></div>
+                <div><dt>h = 0</dt><dd id="read-href">0.00 m</dd></div>
+                <div><dt>g</dt><dd id="read-g">9.80 m/s²</dd></div>
+                <div><dt>k</dt><dd id="read-k">100 N/m</dd></div>
+                <div><dt>x</dt><dd id="read-x">+0.40 m</dd></div>
+                <div><dt>Ug − Us</dt><dd id="read-equal">—</dd></div>
+              </dl>
+              <p class="eq-block eq-live" id="equation-display">U<sub>g</sub> = mg(h − href)</p>
+              <p id="debug-line" class="debug" hidden></p>
+            </section>
+
+            ${challengeCard()}
+            ${theoryLink()}
+
+            <details class="why-cancel" id="law-panel">
+              <summary>Potential energy is a scalar</summary>
+              <p>U<sub>g</sub> = mgΔh and U<sub>s</sub> = ½kx² are energies in joules. The free-body diagram still shows only forces: Fg, N, and Fs. Do not draw a “potential energy arrow.”</p>
+            </details>
+
+            <div class="conn-cards">
+              <p class="conn-card">Previously: <a href="/simulations/module-3/3-1" data-link>Review 3.1</a> — work by a constant force is W = Fd cosθ. Lifting against gravity stores that work as Ug.</p>
+              <p class="conn-card">Previously: <a href="/simulations/module-3/3-2" data-link>Review 3.2</a> — stretching a spring, W = ∫ kx dx, becomes Us = ½kx².</p>
+              <p class="conn-card">Next: conservation of energy (3.4, coming) lets Ug and Us convert to kinetic energy when the object is released.</p>
+            </div>
+          </aside>
+        </div>
+
+        <section class="lab-bottom">
+          <div class="graph-wrap graph-fx-wrap" id="energy-landscape">
+            <h2>Energy landscape</h2>
+            <canvas id="landscape-canvas" width="960" height="280" aria-label="Potential energy versus height or displacement with the current configuration marked"></canvas>
+            <p class="caption">The curve is U as a function of configuration. The marker is the current height or displacement. Gravity is linear in h; the spring is a parabola with its minimum at equilibrium.</p>
+          </div>
+          <div class="graph-wrap diagram-wrap fbd-diagram" id="fbd">
+            <h2>Free-body diagram</h2>
+            <canvas id="fbd-canvas" width="960" height="240" aria-label="Free-body diagram of forces. Potential energy is not shown."></canvas>
+            <p class="caption">Forces only. Fg, N, and Fs update with the setup. Potential energy does not belong on this diagram.</p>
+          </div>
+        </section>
+
+        <div id="graph-panel">
+        <div id="data-table">
+        ${trialSection({
+          rangeTitle: "Your Trials · Ug vs. h",
+          heightTitle: "Your Trials · Us vs. x",
+          rangeCaption: "Gravitational: Ug vs h is a line. Mass changes the slope. Moving h = 0 shifts the intercept.",
+          heightCaption: "Elastic: Us vs x is a parabola. Equal |x| values store equal energy. Larger k raises the curve.",
+          columns: ["Trial", "env", "m", "h", "href", "g", "Ug", "k", "x", "Us", "equal"],
+          emptyCols: 11,
+        })}
+        </div>
+        </div>
+      </div>
+
+      ${theoryPage({
+        title: "Stored energy depends on configuration",
+        lead: "Choose a zero for gravity. Measure a spring from equilibrium. Both formulas give joules, not newtons.",
+        cards: [
+          {
+            title: "Gravity is linear in height",
+            anim: "ug-vs-h",
+            caption: `${S.u("Ug")} grows linearly with ${S.x("h")} once you fix mass and g. Changing the ${S.u("zero")} slides the numbers without changing mg.`,
+            eq: eqLines(`${S.u("U")}<sub>g</sub> = ${S.m()} ${S.g()} (${S.x("h")} − ${S.x("h")}<sub>0</sub>)`),
+            vars: [
+              eqVar("u", "Ug", "gravitational potential energy relative to h₀", "J"),
+              eqVar("m", "m", "mass", "kg"),
+              eqVar("g", "g", "gravitational field strength", "m/s²"),
+              eqVar("x", "h", "height of the object", "m"),
+            ],
+            derive: DERIVES.ugMgh,
+          },
+          {
+            title: "A spring is quadratic in x",
+            anim: "us-vs-x",
+            caption: `${S.u("Us")} is a parabola. The minimum sits at equilibrium. ${S.x("+x")} and ${S.x("−x")} of equal size store the same energy.`,
+            eq: eqLines(`${S.u("U")}<sub>s</sub> = ½ ${S.k("k")} ${S.x()}²`),
+            vars: [
+              eqVar("u", "Us", "elastic potential energy from equilibrium", "J"),
+              eqVar("k", "k", "spring constant", "N/m"),
+              eqVar("x", "x", "displacement from equilibrium", "m"),
+            ],
+            derive: DERIVES.usHalfKx2,
+          },
+        ],
+        graphs: [
+          {
+            id: "ug-vs-h",
+            title: "Ug vs. h",
+            caption: "For m = 2 kg and g = 9.8 m/s², the slope is mg = 19.6 J/m.",
+          },
+          {
+            id: "us-vs-x",
+            title: "Us vs. x",
+            caption: "For k = 200 N/m the curve is 100 x². Left and right of zero match.",
+          },
+        ],
+        fit: `<p>Record mass or height trials for a line, and ±x trials for a parabola. Turn on Show exact identity to overlay Ug = mg(h − href) or Us = ½kx².</p>`,
       })}
     </section>
   `;

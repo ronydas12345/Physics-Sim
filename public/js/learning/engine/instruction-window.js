@@ -6,7 +6,7 @@
 import { decorateActionButtons } from "../../platform/lab-kit.js";
 import { placeTutorialHighlight, resolveTutorialTarget } from "../../platform/highlight-target.js";
 import { LAB_EVENTS, SIM_EVENT_ACTIONS, actionFromEvent, createLabBus } from "../../shared/lab-events.js";
-import { getLearningTutorial } from "../registry.js";
+import { getLearningTutorial, getLearningTutorialById } from "../registry.js";
 import { readLearningSave, writeLearningSave } from "../saves.js";
 import { createLinearTutorial } from "./linear-engine.js";
 
@@ -27,8 +27,9 @@ function escapeHtml(value) {
 }
 
 export function bindLearningTutorial(root, { simulationId, bus } = {}) {
-  const def = getLearningTutorial(simulationId);
-  if (!def || !root?.querySelector) return () => {};
+  const defaultDef = getLearningTutorial(simulationId);
+  if (!defaultDef || !root?.querySelector) return () => {};
+  let def = defaultDef;
 
   const events = bus || createLabBus();
   const toolbar = root.querySelector(".sim-toolbar");
@@ -163,7 +164,15 @@ export function bindLearningTutorial(root, { simulationId, bus } = {}) {
     persist();
   }
 
-  function open(startOver = false) {
+  function useTutorial(nextDef) {
+    if (!nextDef) return def;
+    if (session && def.id !== nextDef.id) persist();
+    def = nextDef;
+    return def;
+  }
+
+  function open(startOver = false, nextDef = def) {
+    useTutorial(nextDef);
     const saved = startOver ? null : loadState(def.id);
     session = createLinearTutorial(def, { state: saved, bus: events });
     if (startOver) session.restart();
@@ -235,12 +244,21 @@ export function bindLearningTutorial(root, { simulationId, bus } = {}) {
 
   const unsubs = [
     ...Object.keys(SIM_EVENT_ACTIONS).map((type) => events.on(type, () => onSim(type))),
-    events.on(LAB_EVENTS.STORY_AWAITS_LAB, () => {
-      if (loadState(def.id)?.complete) {
-        events.emit(LAB_EVENTS.LAB_COMPLETED, { tutorialId: def.id, simulationId: def.simulationId });
+    events.on(LAB_EVENTS.STORY_AWAITS_LAB, (detail = {}) => {
+      const waitFor = detail.waitFor ?? "lab-complete";
+      const guided = waitFor === "lab-complete" || String(waitFor).startsWith("lab:") || Boolean(detail.tutorialId);
+      if (!guided) return;
+      const nextDef = (detail.tutorialId && getLearningTutorialById(detail.tutorialId)) || defaultDef;
+      const revisit = Boolean(detail.revisit);
+      if (loadState(nextDef.id)?.complete && !revisit) {
+        events.emit(LAB_EVENTS.LAB_COMPLETED, {
+          tutorialId: nextDef.id,
+          simulationId: nextDef.simulationId,
+          waitFor,
+        });
         return;
       }
-      if (host.hidden) open(false);
+      if (host.hidden || def.id !== nextDef.id) open(false, nextDef);
       document.getElementById("tab-btn-lab")?.click();
     }),
     events.on(LAB_EVENTS.STORY_RESUMES, () => close()),

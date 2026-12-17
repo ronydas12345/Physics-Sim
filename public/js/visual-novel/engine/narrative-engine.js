@@ -5,7 +5,18 @@
 
 import { labActionKey } from "../../shared/lab-events.js";
 import { VN_SAVE_VERSION, validateNarrativeSave } from "../saves/vn-saves.js";
-import { applyLearningPatch, applyPatch, conditionOk, emptyVars, learningComment } from "./conditions.js";
+import {
+  addCatalogEntry,
+  applyLabCompletion,
+  applyLearningPatch,
+  applyPatch,
+  chapterProgress,
+  conditionOk,
+  emptyVars,
+  ingestLabMeasurements,
+  interpolateText,
+  learningComment,
+} from "./conditions.js";
 import { nextCheckpointId } from "./skip.js";
 
 function emptyStage(story) {
@@ -86,22 +97,36 @@ export function createNarrativeSession(story, { bus } = {}) {
 
   function spokenText(spoken) {
     if (!spoken) return "";
+    let raw = spoken.text || "";
     const variants = spoken.ifChoiceText;
     if (variants) {
       for (let i = log.length - 1; i >= 0; i -= 1) {
         const id = log[i].choiceId;
-        if (id && variants[id]) return variants[id];
+        if (id && variants[id]) {
+          raw = variants[id];
+          break;
+        }
       }
-      if (lastChoiceId && variants[lastChoiceId]) return variants[lastChoiceId];
+      if (raw === (spoken.text || "") && lastChoiceId && variants[lastChoiceId]) raw = variants[lastChoiceId];
     }
     const varText = spoken.ifVarText;
     if (varText && typeof varText === "object") {
+      let picked = "";
       for (const [key, text] of Object.entries(varText)) {
-        if (key !== "_else" && vars[key] && text) return text;
+        if (key !== "_else" && vars[key] && text) {
+          picked = text;
+          break;
+        }
       }
-      if (varText._else) return varText._else;
+      raw = picked || varText._else || raw;
     }
-    return spoken.text || "";
+    return interpolateText(raw, vars);
+  }
+
+  function collectLineMeta(spoken) {
+    if (!spoken) return;
+    if (spoken.note) vars = addCatalogEntry(vars, "notebook", spoken.note);
+    if (spoken.evidence) vars = addCatalogEntry(vars, "evidence", spoken.evidence);
   }
 
   function record(spoken, extra = {}) {
@@ -113,6 +138,7 @@ export function createNarrativeSession(story, { bus } = {}) {
         ? `${sceneId}:reply:${lastChoiceId}`
         : `${sceneId}:${lineIndex}`;
     if (log.at(-1)?.key === key) return;
+    collectLineMeta(spoken);
     const character = spoken.speaker ? story.characters?.[spoken.speaker] : null;
     log.push({
       key,
@@ -188,6 +214,12 @@ export function createNarrativeSession(story, { bus } = {}) {
       lastChoiceId,
       waitingForLab: waitingForLab(),
       waitFor: requiredLabAction(),
+      chapter: current?.chapter || null,
+      chapters: chapterProgress(story, sceneId, vars, labDone),
+      notebook: Array.isArray(vars.notebook) ? vars.notebook.slice() : [],
+      evidence: Array.isArray(vars.evidence) ? vars.evidence.slice() : [],
+      labsDone: [...labDone],
+      lab: story.labs?.[requiredLabAction()] || null,
       pendingEvent: Boolean(pendingEvent),
       transition: current?.transition || "fade",
       checkpoint,
@@ -223,9 +255,8 @@ export function createNarrativeSession(story, { bus } = {}) {
       labDone.add(key);
       const patch = story.events?.[key];
       if (patch) vars = applyPatch(vars, patch);
-      if (detail && typeof detail === "object") {
-        if (Number.isFinite(detail.angleDeg)) vars.lastAngle = Number(detail.angleDeg);
-      }
+      if (detail && typeof detail === "object") vars = ingestLabMeasurements(vars, detail);
+      vars = applyLabCompletion(vars, story, key);
     }
     if (waitingForLab()) {
       const comment = scene()?.on?.[key];

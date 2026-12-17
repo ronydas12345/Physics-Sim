@@ -22,6 +22,9 @@ export const TARGET_ALIASES = {
   xt: "#graph-xt",
   vt: "#graph-vt",
   at: "#graph-at",
+  interval: "#interval-controls",
+  "interval-start": "#interval-start",
+  "visual-mode": "#visual-mode-bar",
   fbd: "#fbd-canvas",
   fbda: "#fbd-a",
   fbdb: "#fbd-b",
@@ -81,6 +84,12 @@ export const TARGET_ALIASES = {
   "acceleration-vector": "#acceleration-vector",
   "physics-readouts": "#physics-readouts",
   "angle-control": "#angle-control",
+  "environment-selector": "#environment-selector",
+  "gravity-config": "#gravity-config",
+  "reference-control": "#reference-control",
+  "gravity-control": "#gravity-control",
+  "energy-meter": "#energy-meter",
+  "energy-landscape": "#energy-landscape",
 };
 
 function escapeCssId(id) {

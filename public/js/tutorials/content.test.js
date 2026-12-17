@@ -10,7 +10,7 @@ const PAGES = readFileSync(join(ROOT, "public", "js", "platform", "pages.js"), "
 const LAB_KIT = readFileSync(join(ROOT, "public", "js", "platform", "lab-kit.js"), "utf8");
 const APP = readFileSync(join(ROOT, "public", "js", "platform", "app.js"), "utf8");
 
-const IDS = ["1-1", "1-2", "1-3", "1-4", "2-1", "2-2", "2-3", "2-4", "2-5", "2-6", "2-7", "2-8", "2-9", "3-1", "3-2"];
+const IDS = ["1-1", "1-2", "1-3", "1-4", "2-1", "2-2", "2-3", "2-4", "2-5", "2-6", "2-7", "2-8", "2-9", "3-1", "3-2", "3-3"];
 const PAGE_FNS = {
   "1-1": "sim11Page",
   "1-2": "sim12Page",
@@ -27,6 +27,7 @@ const PAGE_FNS = {
   "2-9": "sim29Page",
   "3-1": "sim31Page",
   "3-2": "sim32Page",
+  "3-3": "sim33Page",
 };
 const TARGET_ALIASES = {
   scene: "axis-canvas",
@@ -67,6 +68,12 @@ const TARGET_ALIASES = {
   "equation-display": "equation-display",
   "distance-marker": "distance-marker",
   "height-control": "height-control",
+  "environment-selector": "environment-selector",
+  "gravity-config": "gravity-config",
+  "reference-control": "reference-control",
+  "gravity-control": "gravity-control",
+  "energy-meter": "energy-meter",
+  "energy-landscape": "energy-landscape",
   "friction-animation": "simulation-canvas",
   "applied-force-control": "applied-force-control",
   "static-coefficient-control": "static-coefficient-control",
@@ -138,7 +145,7 @@ test("Help / About is routed and includes an FAQ", () => {
 test("visual novel prototype is an isolated SPA route", () => {
   assert.match(APP, /\/vn\/projectile/);
   assert.match(APP, /vnPrototypePage/);
-  assert.match(PAGES, /projectile story prototype/);
+  assert.match(PAGES, /The Quiet Vector/);
 });
 
 for (const id of IDS) {
@@ -146,8 +153,10 @@ for (const id of IDS) {
     const pack = getTutorials(id);
     assert.ok(pack);
     const html = pageSource(PAGE_FNS[id]);
-    for (const key of ["howToUseLab", "guidedLab"]) {
+    const tutorialKeys = ["howToUseLab", ...Object.keys(pack).filter((key) => key === "guidedLab" || key.startsWith("guidedLab"))];
+    for (const key of tutorialKeys) {
       const tutorial = pack[key];
+      assert.ok(tutorial, `${id} missing ${key}`);
       assert.equal(tutorial.title.length > 0, true, `${id} ${key} title`);
       assert.ok(tutorial.sections.length >= 3, `${id} ${key} sections`);
       const ids = tutorial.sections.map((section) => section.id);
@@ -164,22 +173,34 @@ for (const id of IDS) {
           assert.ok(BLOCK_TYPES.has(block.type), `${id} unknown block ${block.type}`);
         }
       }
-    }
-    assert.ok(Array.isArray(pack.guidedLab.jumps));
-    for (const jump of pack.guidedLab.jumps) {
-      assert.ok(
-        pack.guidedLab.sections.some((section) => section.id === jump.sectionId),
-        `${id} jump ${jump.sectionId} missing`,
-      );
-    }
-    const predIds = [];
-    for (const section of pack.guidedLab.sections) {
-      for (const block of section.content) {
-        if (block.id && (block.type === "prediction" || block.type === "observation" || block.type === "choice" || block.type === "derivation")) {
-          predIds.push(block.id);
+      if (key.startsWith("guidedLab")) {
+        assert.ok(Array.isArray(tutorial.jumps), `${id} ${key} jumps`);
+        for (const jump of tutorial.jumps) {
+          assert.ok(
+            tutorial.sections.some((section) => section.id === jump.sectionId),
+            `${id} ${key} jump ${jump.sectionId} missing`,
+          );
         }
+        const predIds = [];
+        for (const section of tutorial.sections) {
+          for (const block of section.content) {
+            if (block.id && (block.type === "prediction" || block.type === "observation" || block.type === "choice" || block.type === "derivation")) {
+              predIds.push(block.id);
+            }
+          }
+        }
+        assert.equal(new Set(predIds).size, predIds.length, `${id} ${key} duplicate prompt ids: ${predIds}`);
       }
     }
-    assert.equal(new Set(predIds).size, predIds.length, `${id} duplicate prompt ids: ${predIds}`);
   });
 }
+
+test("1-4 Guided Lab splits classic, scenario, and story packs", () => {
+  const pack = getTutorials("1-4");
+  assert.match(pack.guidedLab.title, /Scenario/);
+  assert.match(pack.guidedLabClassic.title, /Classic/);
+  assert.match(pack.guidedLabStory.title, /Story/);
+  assert.match(pack.guidedLab.sections.map((s) => s.title).join(" "), /station/i);
+  assert.match(pack.guidedLabClassic.sections[0].content[0].text, /inertial/i);
+  assert.match(pack.guidedLabStory.sections[0].content[0].text, /Mara/);
+});

@@ -1,0 +1,234 @@
+.visual-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  align-items: center;
+  margin: 0 0 14px;
+}
+
+.visual-mode-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: var(--control-border-width, 1px) solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--panel);
+}
+
+.visual-mode-pill {
+  appearance: none;
+  box-sizing: border-box;
+  height: var(--control-h);
+  border: 0;
+  border-right: var(--control-border-width, 1px) solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  padding: 0 0.95rem;
+  font: inherit;
+  font-weight: 650;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.visual-mode-pill:last-child {
+  border-right: 0;
+}
+
+.visual-mode-pill.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.visual-mode-pill:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+}
+
+.visual-story-label {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 650;
+  color: var(--muted, #5c6570);
+}
+
+.visual-scenario-pick select {
+  appearance: none;
+  box-sizing: border-box;
+  height: var(--control-h);
+  font: inherit;
+  font-weight: 650;
+  font-size: 0.9rem;
+  color: var(--ink);
+  background: var(--panel);
+  border: var(--control-border-width, 1px) solid var(--line);
+  border-radius: 999px;
+  padding: 0 1.8rem 0 0.85rem;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%),
+    linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+  background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+.visual-audio-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.visual-audio-toggle {
+  appearance: none;
+  box-sizing: border-box;
+  width: var(--control-h);
+  height: var(--control-h);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.visual-audio-toggle:hover {
+  background: var(--raised);
+}
+
+.visual-audio-toggle:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.visual-audio-toggle[aria-pressed="true"] {
+  color: var(--ink-soft);
+}
+
+.visual-audio-toggle[aria-pressed="true"] .audio-waves {
+  display: none;
+}
+
+.visual-audio-toggle:not([aria-pressed="true"]) .audio-slash {
+  display: none;
+}
+
+.visual-audio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.visual-volume input[type="range"] {
+  width: 84px;
+  height: 4px;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+.visual-audio-cluster.is-muted .visual-volume input {
+  opacity: 0.45;
+}
+
+@media (max-width: 700px) {
+  .visual-mode-bar {
+    margin-top: 0;
+  }
+
+  .visual-audio-cluster {
+    margin-left: 0;
+  }
+}
+
+.vectors-1d-stage.scenario-stage #axis-canvas {
+  height: 400px;
+}
+
+.motion-stage.scenario-stage #axis-canvas {
+  height: 420px;
+}
+
+.represent-stage.scenario-stage #axis-canvas {
+  height: 440px;
+}
+
+.represent-stage #axis-canvas {
+  height: 440px;
+}
+
+.relative-stage #axis-canvas {
+  height: 400px;
+}
+
+.relative-stage.scenario-stage #axis-canvas {
+  height: 440px;
+}
+
+.pe-stage.scenario-stage #axis-canvas {
+  height: 440px;
+  touch-action: none;
+}
+
+.observer-frame-bar {
+  flex-wrap: wrap;
+}
+
+.observer-frame-control .chip {
+  font-weight: 700;
+  min-height: var(--control-h);
+  padding-inline: 0.95rem;
+}
+
+.observer-frame-control .chip.active {
+  box-shadow: 0 0 0 2px var(--teal, #0d9488);
+}
+
+.scrubber {
+  display: inline-flex;
+  align-items: center;
+  min-width: 140px;
+  flex: 1;
+}
+
+.scrubber input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.translate-panel {
+  margin-top: 18px;
+}
+
+.translate-choice {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 6px 0;
+  font-weight: 650;
+}
+
+#motion-data-table tbody tr {
+  cursor: pointer;
+}
+
+#motion-data-table tbody tr.is-now {
+  background: rgba(13, 148, 136, 0.12);
+}
+
+#motion-data-table tbody tr:hover {
+  background: rgba(15, 23, 42, 0.06);
+}
+
+.vehicle-kind-pick select {
+  min-width: 9rem;
+}
+
+.visual-mode-bar + .theory-link {
+  margin-top: 0;
+}

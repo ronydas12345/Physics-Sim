@@ -25,6 +25,22 @@ export const CHECKPOINT_LABELS = Object.freeze({
   interpretation: "Read the trials",
   revelation: "Omitted condition",
   "chapter-end": "Chapter end",
+  ch1: "1. Incident",
+  "ch1-choice": "Investigation choice",
+  "ch1-lab": "Vector components",
+  "ch1-return": "Incident findings",
+  ch2: "2. Reconstruction",
+  "ch2-lab": "Horizontal and vertical",
+  "ch2-return": "Two clocks",
+  ch3: "3. Discrepancy",
+  "ch3-lab": "Complementary angles",
+  "ch3-return": "Equal-range conditions",
+  ch4: "4. Evidence",
+  "ch4-lab": "Position and velocity graphs",
+  "ch4-return": "Filed plot",
+  ch5: "5. Verdict",
+  "ch5-lab": "Full reconstruction",
+  "ch5-verdict": "Verdict",
 });
 
 const STORAGE_KEY = "ap1-vn-settings";

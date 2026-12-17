@@ -1,10 +1,14 @@
 import { projectileRangeTutorial } from "./tutorials/projectile-motion.js";
 import { platformLearningTutorials } from "./tutorials/catalog.js";
+import { quietVectorLabs } from "./tutorials/quiet-vector-labs.js";
 
-const ALL = [projectileRangeTutorial, ...platformLearningTutorials];
+const ALL = [projectileRangeTutorial, ...quietVectorLabs, ...platformLearningTutorials];
 
 const BY_ID = Object.fromEntries(ALL.map((def) => [def.id, def]));
-const BY_SIM = Object.fromEntries(ALL.map((def) => [def.simulationId, def]));
+const BY_SIM = {};
+for (const def of ALL) {
+  if (!BY_SIM[def.simulationId]) BY_SIM[def.simulationId] = def;
+}
 
 export function getLearningTutorial(simulationId) {
   return BY_SIM[simulationId] || null;

@@ -9,12 +9,18 @@ import {
   formatSigned,
   formatUnsigned,
   generateChallenge,
+  intervalSnapshot,
   positionAt,
   reset as resetState,
+  seekTo,
+  setLiveAcceleration,
+  setPositiveRight,
+  signedForDisplay,
   stepTo,
   teacherReport,
 } from "/lib/kinematics1d.js";
-import { renderTimeSeries, renderXYScatter } from "../graphs.js";
+import { challengeQuestionKey, createArenaScoreboard } from "/lib/challenge-scoreboard.js";
+import { renderTimeSeries, renderXYScatter, timeAtPointer } from "../graphs.js";
 import {
   bindCameraMode,
   bindChallenge,
@@ -28,6 +34,23 @@ import {
 } from "../platform/lab-kit.js";
 import { CAMERA, cameraRange } from "/lib/camera.js";
 import { bindTutorial } from "../platform/tutorial.js";
+import { LAB_EVENTS, createLabBus } from "../shared/lab-events.js";
+import { bindVnLab } from "../visual-novel/renderer/vn-lab.js";
+import { motion1dBriefingStory } from "../visual-novel/stories/motion-1d/briefing.js";
+import {
+  hushMotionSceneAudio,
+  setMotionSceneAmbience,
+  setMotionSceneMuted,
+  setMotionSceneVolume,
+  syncMotionSceneLoop,
+  unlockMotionSceneAudio,
+} from "../scenarios-motion/audio.js";
+import { createBayScene } from "../scenarios-motion/bay.js";
+import { createCoasterScene } from "../scenarios-motion/coaster.js";
+import { createScenarioView, xToWorld as sceneXToWorld } from "../scenarios-motion/draw.js";
+import { createHockeyScene } from "../scenarios-motion/hockey.js";
+import { DRAG_VIEW_PAD, createVehicleScene } from "../scenarios-motion/vehicle.js";
+import { bindVisualModeBar, loadVisualPrefs, visualModeMarkup } from "../scenarios-motion/visual-mode.js";
 
 function worldToX(world, view) {
   return view.originX + world * view.scale;
@@ -107,13 +130,21 @@ function renderTrack(canvas, state, { showVectors, showTrail, cameraOpts }) {
   ctx.lineTo(view.cssW - view.pad.r, y);
   ctx.stroke();
 
-  drawArrow(ctx, view.originX, y, view.cssW - view.pad.r, y, "#1c6b73");
+  const posEnd = state.positiveRight ? view.cssW - view.pad.r : view.pad.l;
+  drawArrow(ctx, view.originX, y, posEnd, y, "#1c6b73");
   ctx.fillStyle = "#4d5a68";
   ctx.font = "600 12px Figtree, sans-serif";
-  ctx.textAlign = "right";
-  ctx.fillText("positive →", view.cssW - 18, y - 18);
-  ctx.textAlign = "left";
-  ctx.fillText("← negative", 18, y - 18);
+  if (state.positiveRight) {
+    ctx.textAlign = "right";
+    ctx.fillText("positive →", view.cssW - 18, y - 18);
+    ctx.textAlign = "left";
+    ctx.fillText("← negative", 18, y - 18);
+  } else {
+    ctx.textAlign = "left";
+    ctx.fillText("← positive", 18, y - 18);
+    ctx.textAlign = "right";
+    ctx.fillText("negative →", view.cssW - 18, y - 18);
+  }
 
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
@@ -129,8 +160,9 @@ function renderTrack(canvas, state, { showVectors, showTrail, cameraOpts }) {
     ctx.lineTo(x, y + (major ? 10 : 5));
     ctx.stroke();
     if (major) {
+      const label = state.positiveRight ? world : -world;
       ctx.fillStyle = "#1b2430";
-      ctx.fillText(String(world), x, y + 14);
+      ctx.fillText(String(label), x, y + 14);
     }
   }
 
@@ -164,7 +196,15 @@ function renderTrack(canvas, state, { showVectors, showTrail, cameraOpts }) {
   }
 
   const xNow = worldToX(state.position, view);
+  const xInit = worldToX(state.initialPosition, view);
   if (showVectors) {
+    if (Math.abs(state.position - state.initialPosition) > 0.05) {
+      drawArrow(ctx, xInit, y - 64, xNow, y - 64, "#c45c26");
+      ctx.fillStyle = "#c45c26";
+      ctx.font = "600 11px Figtree, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("displacement", (xInit + xNow) / 2, y - 78);
+    }
     const vPx = Math.max(-72, Math.min(72, state.velocity * 8));
     if (Math.abs(vPx) > 6) {
       drawArrow(ctx, xNow, y - 36, xNow + vPx, y - 36, "#1c6b73");
@@ -172,14 +212,24 @@ function renderTrack(canvas, state, { showVectors, showTrail, cameraOpts }) {
       ctx.font = "600 11px Figtree, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText("velocity", xNow + vPx / 2, y - 52);
+    } else {
+      ctx.fillStyle = "#1c6b73";
+      ctx.font = "600 11px Figtree, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("v = 0", xNow, y - 48);
     }
     const aPx = Math.max(-56, Math.min(56, state.acceleration * 16));
     if (Math.abs(aPx) > 6) {
       drawArrow(ctx, xNow, y + 28, xNow + aPx, y + 28, "#c45c26");
-      ctx.fillStyle = "#c45c26";
+      ctx.fillStyle = "#7a3e08";
       ctx.font = "600 11px Figtree, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText("acceleration", xNow + aPx / 2, y + 42);
+    } else {
+      ctx.fillStyle = "#7a3e08";
+      ctx.font = "600 11px Figtree, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("a = 0", xNow, y + 38);
     }
   }
 
@@ -210,6 +260,14 @@ export function mountMotion1D(root) {
   const v0Input = root.querySelector("#v0-input");
   const aInput = root.querySelector("#a-input");
   const tInput = root.querySelector("#duration-input");
+  const tStartInput = root.querySelector("#interval-start");
+  const tEndInput = root.querySelector("#interval-end");
+  const stage = root.querySelector(".motion-stage") || root.querySelector(".track-stage");
+  const visualHost = root.querySelector("#visual-mode-host");
+  const visualPrefs = loadVisualPrefs();
+  if (visualHost) visualHost.innerHTML = visualModeMarkup(visualPrefs);
+  setMotionSceneMuted(visualPrefs.muted);
+  setMotionSceneVolume(visualPrefs.volume);
 
   let state = createState();
   let running = false;
@@ -227,6 +285,18 @@ export function mountMotion1D(root) {
   let camera;
   let dragging = false;
   let graphs = { x: true, v: true, a: true };
+  let intervalStart = 0;
+  let intervalEnd = 0;
+  let intervalFollow = true;
+  let lastLabVisualMode = visualPrefs.mode === "classic" ? "classic" : "scenario";
+  const labBus = createLabBus();
+  const scoreboard = createArenaScoreboard();
+  const scenes = {
+    vehicle: createVehicleScene(),
+    hockey: createHockeyScene(),
+    coaster: createCoasterScene(),
+    bay: createBayScene(),
+  };
 
   const trials = createTrialBook({
     columns: 8,
@@ -247,7 +317,23 @@ export function mountMotion1D(root) {
     },
   });
 
+  function shown(value) {
+    return signedForDisplay(value, state.positiveRight);
+  }
+
   function trialSnapshot() {
+    return {
+      time: state.time,
+      position: shown(state.position),
+      displacement: shown(state.position - state.initialPosition),
+      distance: state.distance,
+      velocity: shown(state.velocity),
+      acceleration: shown(state.acceleration),
+      averageVelocity: state.time > 1e-12 ? shown(state.position - state.initialPosition) / state.time : null,
+    };
+  }
+
+  function physicsSnapshot() {
     return {
       time: state.time,
       position: state.position,
@@ -256,6 +342,7 @@ export function mountMotion1D(root) {
       velocity: state.velocity,
       acceleration: state.acceleration,
       averageVelocity: state.time > 1e-12 ? (state.position - state.initialPosition) / state.time : null,
+      averageAcceleration: state.time > 1e-12 ? (state.velocity - state.initialVelocity) / state.time : null,
     };
   }
 
@@ -321,7 +408,7 @@ export function mountMotion1D(root) {
       fitXName: "t",
       identity: identityOn()
         ? {
-            yOfX: (t) => state.initialVelocity + 0.5 * state.acceleration * t,
+            yOfX: (t) => shown(state.initialVelocity) + 0.5 * shown(state.acceleration) * t,
             label: "v_avg = v₀ + ½ a t",
             xMin: 0,
             xMax: state.duration,
@@ -341,18 +428,49 @@ export function mountMotion1D(root) {
   });
   identityOn = bindIdentityToggle(root, () => drawCharts());
 
+  function scenarioId() {
+    return visualPrefs.scenario === "hockey" || visualPrefs.scenario === "coaster" ? visualPrefs.scenario : "vehicle";
+  }
+
+  function labVisual() {
+    if (visualPrefs.mode === "classic") return "classic";
+    if (visualPrefs.mode === "story") return "story";
+    if (visualPrefs.mode === "scenario") return "scenario";
+    return lastLabVisualMode === "classic" ? "classic" : "scenario";
+  }
+
+  function illustrated() {
+    const mode = labVisual();
+    return mode === "scenario" || mode === "story";
+  }
+
+  function activeScene() {
+    if (labVisual() === "story") return scenes.bay;
+    return scenes[scenarioId()] || scenes.vehicle;
+  }
+
+  function flavorId() {
+    return labVisual() === "story" ? "bay" : scenarioId();
+  }
+
+  function cameraOpts() {
+    const dragPad = illustrated() && (flavorId() === "vehicle" || flavorId() === "bay");
+    return camera?.options({
+      pad: 2,
+      minSpan: AXIS_MAX - AXIS_MIN,
+      followSpan: illustrated() ? 28 : 24,
+      followEdge: illustrated() ? 4 : 3,
+      ...(dragPad ? { viewPad: DRAG_VIEW_PAD } : {}),
+    });
+  }
+
   function describeCard(host, spec) {
-    host.querySelector("#challenge-q").textContent = spec.prompt;
+    const prompt = illustrated() ? activeScene().flavorPrompt?.(spec) || spec.prompt : spec.prompt;
+    host.querySelector("#challenge-q").textContent = prompt;
     host.querySelector("#challenge-givens").innerHTML = spec.givens
       .map((row) => `<div><dt>${row.label}</dt><dd>${row.value}</dd></div>`)
       .join("");
-    if (spec.type === "stop-time") {
-      host.querySelector("#challenge-goal").textContent = "Target: time when v = 0";
-    } else if (spec.type === "position-at-t") {
-      host.querySelector("#challenge-goal").textContent = `Target: x at t = ${formatUnsigned(spec.targets.time, "s")}`;
-    } else {
-      host.querySelector("#challenge-goal").textContent = `Target: v at t = ${formatUnsigned(spec.targets.time, "s")}`;
-    }
+    host.querySelector("#challenge-goal").textContent = `Target: ${spec.goalLabel}`;
     host.querySelector("#challenge-unknown").textContent = `Find ${spec.unknownLabel}.`;
   }
 
@@ -383,90 +501,109 @@ export function mountMotion1D(root) {
       initialVelocity: params.initialVelocity,
       acceleration: params.acceleration,
       duration: params.duration,
+      positiveRight: state.positiveRight,
     });
+    intervalStart = 0;
+    intervalEnd = 0;
     paint();
   }
 
   const challenge = bindChallenge(root, {
     generate: generateChallenge,
     apply(spec) {
-      if (!spec) return;
+      if (!spec) {
+        scoreboard.reset();
+        return;
+      }
       applyMotion(spec.params);
     },
     describeCard,
     describeFeedback,
+    onQuestion(spec) {
+      scoreboard.beginQuestion(challengeQuestionKey(spec, String(Date.now())));
+    },
+    onGrade(ok) {
+      const applied = scoreboard.grade(ok);
+      if (applied.applied) activeScene().notifyGrade?.(ok);
+      paint();
+    },
   });
 
-  function syncInputs() {
-    if (document.activeElement !== x0Input) x0Input.value = String(state.initialPosition);
-    if (document.activeElement !== v0Input) v0Input.value = String(state.initialVelocity);
-    if (document.activeElement !== aInput) aInput.value = String(state.acceleration);
-    if (document.activeElement !== tInput) tInput.value = String(state.duration);
-    root.querySelector("#read-x0").textContent = formatSigned(state.initialPosition, "m");
-    root.querySelector("#read-v0").textContent = formatSigned(state.initialVelocity, "m/s");
-    root.querySelector("#read-a0").textContent = formatSigned(state.acceleration, "m/s²");
-    root.querySelector("#read-T").textContent = formatUnsigned(state.duration, "s");
-    PRESETS.forEach((preset) => {
-      const btn = root.querySelector(`[data-preset="${preset.id}"]`);
-      const active =
-        preset.initialPosition === state.initialPosition &&
-        preset.initialVelocity === state.initialVelocity &&
-        preset.acceleration === state.acceleration;
-      btn?.classList.toggle("active", active);
-    });
-    PLAYBACK_SPEEDS.forEach((speed) => {
-      root.querySelector(`[data-speed="${speed}"]`)?.classList.toggle("active", speed === playback);
-    });
-    const busy = running;
-    [x0Input, v0Input, aInput, tInput].forEach((el) => {
-      el.disabled = busy;
-    });
-    root.querySelector("#btn-play").disabled = busy;
-    root.querySelector("#btn-pause").disabled = !busy;
-    root.querySelector("#btn-step").disabled = busy;
-    root.querySelectorAll("[data-preset]").forEach((btn) => {
-      btn.disabled = busy;
-    });
-    canvas.style.cursor = !busy && state.time === 0 ? "grab" : "default";
+  function syncStage() {
+    const scenarioOn = illustrated() && activeTab === "lab";
+    stage?.classList.toggle("scenario-stage", scenarioOn);
+    canvas?.setAttribute(
+      "aria-label",
+      scenarioOn ? `${activeScene().id} one-dimensional motion` : "Object moving on a one-dimensional position axis",
+    );
+    if (scenarioOn && !visualPrefs.muted) setMotionSceneAmbience(flavorId() === "bay" ? "vehicle" : flavorId());
+    else setMotionSceneAmbience("");
+  }
+
+  function currentInterval() {
+    const tI = intervalFollow ? intervalStart : Number(tStartInput?.value) || intervalStart;
+    const tF = intervalFollow ? state.time : Number(tEndInput?.value) || intervalEnd;
+    intervalStart = Math.max(0, Math.min(tI, state.duration));
+    intervalEnd = Math.max(intervalStart, Math.min(intervalFollow ? state.time : tF, state.duration));
+    return intervalSnapshot(state, intervalStart, intervalEnd);
+  }
+
+  function paintReadouts() {
+    const snap = physicsSnapshot();
+    const pr = state.positiveRight;
+    root.querySelector("#read-t").textContent = formatUnsigned(snap.time, "s");
+    root.querySelector("#read-x").textContent = formatSigned(shown(snap.position), "m");
+    const dxNode = root.querySelector("#read-dx");
+    dxNode.childNodes[0].textContent = `${formatSigned(shown(snap.displacement), "m")} `;
+    root.querySelector("#dx-arrow").textContent =
+      Math.abs(snap.displacement) < 0.05 ? "" : shown(snap.displacement) > 0 ? "→" : "←";
+    root.querySelector("#read-d").textContent = formatUnsigned(snap.distance, "m");
+    root.querySelector("#read-v").textContent = formatSigned(shown(snap.velocity), "m/s");
+    root.querySelector("#read-a").textContent = formatSigned(shown(snap.acceleration), "m/s²");
+    root.querySelector("#read-vavg").textContent =
+      snap.averageVelocity == null ? "—" : formatSigned(shown(snap.averageVelocity), "m/s");
+    root.querySelector("#read-aavg").textContent =
+      snap.averageAcceleration == null ? "—" : formatSigned(shown(snap.averageAcceleration), "m/s²");
+    const win = currentInterval();
+    const dt = win.tF - win.tI;
+    root.querySelector("#read-interval-dt").textContent = dt < 1e-12 ? "—" : formatUnsigned(dt, "s");
+    root.querySelector("#read-interval-dx").textContent = formatSigned(shown(win.displacement), "m");
+    root.querySelector("#read-interval-vavg").textContent =
+      win.averageVelocity == null ? "—" : formatSigned(shown(win.averageVelocity), "m/s");
+    root.querySelector("#read-interval-aavg").textContent =
+      win.averageAcceleration == null ? "—" : formatSigned(shown(win.averageAcceleration), "m/s²");
+    if (document.activeElement !== tStartInput && tStartInput) tStartInput.value = String(Math.round(intervalStart * 10) / 10);
+    if (document.activeElement !== tEndInput && tEndInput) tEndInput.value = String(Math.round(intervalEnd * 10) / 10);
+    void pr;
+    teacher.refresh();
   }
 
   function paint() {
-    view = renderTrack(canvas, state, {
-      showVectors,
-      showTrail,
-      cameraOpts: camera?.options({
-        pad: 2,
-        minSpan: AXIS_MAX - AXIS_MIN,
-        followSpan: 24,
-        followEdge: 3,
-      }),
-    });
-    lastCameraRange = { lo: view.min, hi: view.max };
-    const snap = {
-      time: state.time,
-      position: state.position,
-      displacement: state.position - state.initialPosition,
-      distance: state.distance,
-      velocity: state.velocity,
-      acceleration: state.acceleration,
-      averageVelocity: state.time > 1e-12 ? (state.position - state.initialPosition) / state.time : null,
-      averageAcceleration: state.time > 1e-12 ? (state.velocity - state.initialVelocity) / state.time : null,
-    };
-    root.querySelector("#read-t").textContent = formatUnsigned(snap.time, "s");
-    root.querySelector("#read-x").textContent = formatSigned(snap.position, "m");
-    const dxNode = root.querySelector("#read-dx");
-    dxNode.childNodes[0].textContent = `${formatSigned(snap.displacement, "m")} `;
-    root.querySelector("#dx-arrow").textContent =
-      Math.abs(snap.displacement) < 0.05 ? "" : snap.displacement > 0 ? "→" : "←";
-    root.querySelector("#read-d").textContent = formatUnsigned(snap.distance, "m");
-    root.querySelector("#read-v").textContent = formatSigned(snap.velocity, "m/s");
-    root.querySelector("#read-a").textContent = formatSigned(snap.acceleration, "m/s²");
-    root.querySelector("#read-vavg").textContent =
-      snap.averageVelocity == null ? "—" : formatSigned(snap.averageVelocity, "m/s");
-    root.querySelector("#read-aavg").textContent =
-      snap.averageAcceleration == null ? "—" : formatSigned(snap.averageAcceleration, "m/s²");
+    if (activeTab === "lab") {
+      if (illustrated()) {
+        view = createScenarioView(canvas, state.position, cameraOpts());
+        lastCameraRange = { lo: view.min, hi: view.max };
+        const ctx = canvas.getContext("2d");
+        ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+        ctx.clearRect(0, 0, view.cssW, view.cssH);
+        activeScene().draw(ctx, view, {
+          state,
+          showVectors,
+          challenge: challenge.state,
+          scoreboard: scoreboard.snapshot(),
+          now: new Date(),
+        });
+      } else {
+        view = renderTrack(canvas, state, {
+          showVectors,
+          showTrail,
+          cameraOpts: cameraOpts(),
+        });
+        lastCameraRange = { lo: view.min, hi: view.max };
+      }
+    }
+    paintReadouts();
     syncInputs();
-    teacher.refresh();
     drawLiveGraphs();
   }
 
@@ -476,6 +613,7 @@ export function mountMotion1D(root) {
     raf = 0;
     lastStamp = 0;
     carry = 0;
+    syncMotionSceneLoop(flavorId(), { velocity: 0, acceleration: 0, playing: false });
   }
 
   function finishRun() {
@@ -500,12 +638,21 @@ export function mountMotion1D(root) {
         paint();
         return;
       }
+      const prev = state.time;
       stepTo(state, next);
+      activeScene().tick?.(next - prev, state);
       carry -= DT;
       if (state.time >= state.duration - 1e-12) {
         finishRun();
         return;
       }
+    }
+    if (illustrated()) {
+      syncMotionSceneLoop(flavorId() === "bay" ? "vehicle" : flavorId(), {
+        velocity: state.velocity,
+        acceleration: state.acceleration,
+        playing: true,
+      });
     }
     paint();
     raf = requestAnimationFrame(tick);
@@ -513,6 +660,7 @@ export function mountMotion1D(root) {
 
   function play() {
     if (running) return;
+    unlockMotionSceneAudio();
     if (state.time >= state.duration - 1e-9) state = resetState(state);
     running = true;
     lastStamp = 0;
@@ -531,6 +679,9 @@ export function mountMotion1D(root) {
     if (autoRecord && state.time > 1e-9) trials.record(trialSnapshot());
     stopLoop();
     state = resetState(state);
+    Object.values(scenes).forEach((scene) => scene.reset?.());
+    intervalStart = 0;
+    intervalEnd = 0;
     paint();
   }
 
@@ -540,6 +691,11 @@ export function mountMotion1D(root) {
   }
 
   function commitParams() {
+    if (running || state.time > 1e-9) {
+      setLiveAcceleration(state, readNumber(aInput, state.acceleration));
+      paint();
+      return;
+    }
     applyMotion({
       initialPosition: readNumber(x0Input, state.initialPosition),
       initialVelocity: readNumber(v0Input, state.initialVelocity),
@@ -548,6 +704,63 @@ export function mountMotion1D(root) {
     });
   }
 
+  function seek(t) {
+    stopLoop();
+    seekTo(state, t);
+    paint();
+  }
+
+  function syncInputs() {
+    if (document.activeElement !== x0Input) x0Input.value = String(state.initialPosition);
+    if (document.activeElement !== v0Input) v0Input.value = String(state.initialVelocity);
+    if (document.activeElement !== aInput) aInput.value = String(state.acceleration);
+    if (document.activeElement !== tInput) tInput.value = String(state.duration);
+    root.querySelector("#read-x0").textContent = formatSigned(shown(state.initialPosition), "m");
+    root.querySelector("#read-v0").textContent = formatSigned(shown(state.initialVelocity), "m/s");
+    root.querySelector("#read-a0").textContent = formatSigned(shown(state.acceleration), "m/s²");
+    root.querySelector("#read-T").textContent = formatUnsigned(state.duration, "s");
+    PRESETS.forEach((preset) => {
+      const btn = root.querySelector(`[data-preset="${preset.id}"]`);
+      const active =
+        preset.initialPosition === state.initialPosition &&
+        preset.initialVelocity === state.initialVelocity &&
+        preset.acceleration === (state.segments?.[0]?.a ?? state.acceleration) &&
+        state.time < 1e-9;
+      btn?.classList.toggle("active", active);
+    });
+    PLAYBACK_SPEEDS.forEach((speed) => {
+      root.querySelector(`[data-speed="${speed}"]`)?.classList.toggle("active", speed === playback);
+    });
+    const busy = running;
+    [x0Input, v0Input, tInput].forEach((el) => {
+      el.disabled = busy;
+    });
+    aInput.disabled = false;
+    root.querySelector("#btn-play").disabled = busy;
+    root.querySelector("#btn-pause").disabled = !busy;
+    root.querySelector("#btn-step").disabled = busy;
+    root.querySelector("#btn-step-back")?.toggleAttribute("disabled", busy);
+    root.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.disabled = busy;
+    });
+    root.querySelector("#dir-right")?.classList.toggle("active", state.positiveRight);
+    root.querySelector("#dir-left")?.classList.toggle("active", !state.positiveRight);
+    canvas.style.cursor = !busy && state.time === 0 ? "grab" : "default";
+  }
+
+  function applyVisualMode(prefs) {
+    unlockMotionSceneAudio();
+    setMotionSceneMuted(prefs.muted);
+    setMotionSceneVolume(prefs.volume);
+    if (prefs.mode === "classic" || prefs.mode === "scenario") lastLabVisualMode = prefs.mode;
+    if (activeTab !== "lab") root.querySelector("#tab-btn-lab")?.click();
+    Object.values(scenes).forEach((scene) => scene.reset?.());
+    syncStage();
+    paint();
+  }
+
+  bindVisualModeBar(root, { prefs: visualPrefs, onChange: applyVisualMode });
+
   const onPointerDown = (event) => {
     if (running || state.time > 1e-9 || !view) return;
     event.preventDefault();
@@ -555,8 +768,9 @@ export function mountMotion1D(root) {
     canvas.style.cursor = "grabbing";
     canvas.setPointerCapture(event.pointerId);
     const rect = canvas.getBoundingClientRect();
+    const mapper = illustrated() ? sceneXToWorld : xToWorld;
     applyMotion({
-      initialPosition: xToWorld(event.clientX - rect.left, view),
+      initialPosition: mapper(event.clientX - rect.left, view),
       initialVelocity: state.initialVelocity,
       acceleration: state.acceleration,
       duration: state.duration,
@@ -565,8 +779,9 @@ export function mountMotion1D(root) {
   const onPointerMove = (event) => {
     if (!dragging || !view) return;
     const rect = canvas.getBoundingClientRect();
+    const mapper = illustrated() ? sceneXToWorld : xToWorld;
     applyMotion({
-      initialPosition: xToWorld(event.clientX - rect.left, view),
+      initialPosition: mapper(event.clientX - rect.left, view),
       initialVelocity: state.initialVelocity,
       acceleration: state.acceleration,
       duration: state.duration,
@@ -606,7 +821,8 @@ export function mountMotion1D(root) {
     },
   });
   const unbindFullscreen = bindFullscreen(root.querySelector("#btn-fullscreen"));
-  const unbindTutorial = bindTutorial(root, { simulationId: "1-2" });
+  const unbindTutorial = bindTutorial(root, { simulationId: "1-2", bus: labBus });
+  const unbindVn = bindVnLab(root, { bus: labBus, story: motion1dBriefingStory });
 
   const onKey = (event) => {
     if (event.target.matches("input, textarea, select")) return;
@@ -619,6 +835,7 @@ export function mountMotion1D(root) {
 
   bindLabTabs(root, (name) => {
     activeTab = name;
+    syncStage();
     requestAnimationFrame(() => {
       paint();
       drawCharts();
@@ -638,12 +855,17 @@ export function mountMotion1D(root) {
     if (running) return;
     const next = Math.min(state.time + 0.1, state.duration);
     stepTo(state, next);
+    activeScene().tick?.(0.1, state);
     if (state.time >= state.duration - 1e-12 && autoRecord) trials.record(trialSnapshot());
     paint();
   });
+  root.querySelector("#btn-step-back")?.addEventListener("click", () => {
+    if (running) return;
+    seek(Math.max(0, state.time - 0.1));
+  });
   root.querySelector("#btn-check").addEventListener("click", () => {
     if (challenge.state.active && challenge.state.spec) {
-      challenge.markAttempt(evaluateChallenge(trialSnapshot(), challenge.state.spec));
+      challenge.markAttempt(evaluateChallenge(physicsSnapshot(), challenge.state.spec));
     }
     if (autoRecord && state.time > 1e-9) trials.record(trialSnapshot());
   });
@@ -660,8 +882,50 @@ export function mountMotion1D(root) {
       syncInputs();
     });
   });
+  root.querySelector("#dir-right")?.addEventListener("click", () => {
+    setPositiveRight(state, true);
+    paint();
+  });
+  root.querySelector("#dir-left")?.addEventListener("click", () => {
+    setPositiveRight(state, false);
+    paint();
+  });
   [x0Input, v0Input, aInput, tInput].forEach((input) => {
     input.addEventListener("change", commitParams);
+  });
+  tStartInput?.addEventListener("change", () => {
+    intervalFollow = false;
+    root.querySelector("#interval-follow").checked = false;
+    intervalStart = readNumber(tStartInput, intervalStart);
+    paint();
+  });
+  tEndInput?.addEventListener("change", () => {
+    intervalFollow = false;
+    root.querySelector("#interval-follow").checked = false;
+    intervalEnd = readNumber(tEndInput, intervalEnd);
+    paint();
+  });
+  root.querySelector("#interval-follow")?.addEventListener("change", (event) => {
+    intervalFollow = event.target.checked;
+    paint();
+  });
+  root.querySelectorAll("[data-interval]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const kind = btn.dataset.interval;
+      if (kind === "full") {
+        intervalStart = 0;
+        intervalEnd = state.time;
+        intervalFollow = true;
+        root.querySelector("#interval-follow").checked = true;
+      } else {
+        const span = Number(kind);
+        intervalFollow = false;
+        root.querySelector("#interval-follow").checked = false;
+        intervalEnd = state.time;
+        intervalStart = Math.max(0, state.time - span);
+      }
+      paint();
+    });
   });
   root.querySelector("#toggle-vectors").addEventListener("change", (event) => {
     showVectors = event.target.checked;
@@ -686,12 +950,19 @@ export function mountMotion1D(root) {
       drawLiveGraphs();
     });
   });
+  [graphXt, graphVt, graphAt].forEach((el) => {
+    el?.addEventListener("click", (event) => {
+      if (running) return;
+      seek(timeAtPointer(event.currentTarget, event, state.duration));
+    });
+  });
 
   canvas.addEventListener("pointerdown", onPointerDown);
   canvas.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("pointerup", onPointerUp);
   canvas.addEventListener("pointercancel", onPointerUp);
   window.addEventListener("keydown", onKey);
+  window.addEventListener("pointerdown", () => unlockMotionSceneAudio(), { once: true });
 
   const resize = new ResizeObserver(() => {
     paint();
@@ -702,14 +973,17 @@ export function mountMotion1D(root) {
 
   trials.render(trialBody);
   download.sync();
+  syncStage();
   paint();
   drawCharts();
 
   return () => {
     stopLoop();
+    hushMotionSceneAudio();
     download.destroy();
     unbindFullscreen?.();
     unbindTutorial?.();
+    unbindVn?.();
     resize.disconnect();
     window.removeEventListener("keydown", onKey);
     canvas.removeEventListener("pointerdown", onPointerDown);

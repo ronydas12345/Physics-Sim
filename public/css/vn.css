@@ -93,27 +93,65 @@ body:has(.vn-page) .site-footer {
   pointer-events: none;
 }
 
+.vn-scene-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.vn-background[data-canvas="on"] .vn-bg-sky,
+.vn-background[data-canvas="on"] .vn-bg-mid,
+.vn-background[data-canvas="on"] .vn-bg-fore {
+  display: none;
+}
+
+.vn-screen.is-canvas-scene .vn-stage {
+  z-index: 4;
+}
+
+.vn-screen.is-canvas-scene .vn-actor {
+  width: min(26vw, 200px);
+  bottom: 6px;
+  opacity: 0;
+  filter: none;
+}
+
+.vn-screen.is-canvas-scene .vn-actor.is-speaking {
+  opacity: 1;
+  z-index: 2;
+}
+
+.vn-screen.is-canvas-scene .vn-actor.is-dim,
+.vn-screen.is-canvas-scene .vn-actor:not(.is-speaking) {
+  opacity: 0;
+}
+
+.vn-screen.is-canvas-scene .vn-stage .vn-sprite {
+  height: min(38vh, 280px);
+}
+
 .vn-bg-sky { z-index: 0; }
 .vn-bg-mid { z-index: 1; }
 .vn-bg-fore { z-index: 2; }
 
+.vn-background {
+  background: #1e334d;
+}
+
 .vn-background[data-bg="facility-exterior"] .vn-bg-sky {
-  background:
-    radial-gradient(28% 22% at 78% 14%, #f4ead8 0 18%, transparent 19%),
-    linear-gradient(180deg, #1b2430 0%, #3d5a80 34%, #8ec4e6 62%, #cfeaf6 100%);
+  background: linear-gradient(180deg, #1e334d 0%, #486b8a 48%, #9db7cc 56%, #9db7cc 100%);
 }
 
 .vn-background[data-bg="facility-exterior"] .vn-bg-mid {
-  background:
-    linear-gradient(#2a3348, #2a3348) 12% 68% / 38% 22% no-repeat,
-    linear-gradient(#1b2230, #1b2230) 18% 62% / 8% 28% no-repeat,
-    linear-gradient(180deg, transparent 58%, #5a4634 58%, #3d2c20 100%);
+  background: linear-gradient(180deg, transparent 58%, #7a825c 58%, #666e4c 86%, #5c4938 86%, #423326 100%);
 }
 
 .vn-background[data-bg="facility-exterior"] .vn-bg-fore {
-  background:
-    repeating-linear-gradient(90deg, transparent 0 46px, rgba(20, 20, 20, 0.35) 46px 50px) 0 86% / 100% 10% no-repeat,
-    linear-gradient(180deg, transparent 78%, #171717 78%);
+  background: none;
 }
 
 .vn-background[data-bg="facility-interior"] .vn-bg-sky {
@@ -365,15 +403,203 @@ body:has(.vn-page) .site-footer {
   pointer-events: none;
 }
 
-.vn-checkpoint {
+.vn-hud-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: min(78%, 280px);
+  overflow: visible;
+  pointer-events: auto;
+}
+
+.vn-timeline {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.vn-timeline-now {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
   margin: 0;
-  padding: 6px 10px;
+  padding: 6px 12px 6px 10px;
   background: color-mix(in srgb, var(--panel) 88%, #000);
   color: var(--ink);
   border: 2px solid var(--line);
   border-radius: 999px;
   font-size: 0.78rem;
-  pointer-events: auto;
+  font-weight: 650;
+  line-height: 1.2;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.vn-timeline-now::-webkit-details-marker,
+.vn-timeline-now::marker {
+  display: none;
+  content: "";
+}
+
+.vn-timeline-now::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.42em;
+  height: 0.42em;
+  margin-top: -2px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.16s ease, margin-top 0.16s ease;
+}
+
+.vn-timeline[open] .vn-timeline-now::after {
+  margin-top: 3px;
+  transform: rotate(-135deg);
+}
+
+.vn-timeline.is-static .vn-timeline-now {
+  cursor: default;
+}
+
+.vn-timeline.is-static .vn-timeline-now::after {
+  display: none;
+}
+
+.vn-timeline:not([open]) .vn-timeline-track {
+  display: none;
+}
+
+.vn-timeline-track {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  min-width: 228px;
+  max-width: min(72vw, 280px);
+  margin: 0;
+  padding: 14px 16px 14px 14px;
+  list-style: none;
+  background: color-mix(in srgb, var(--panel) 94%, #000);
+  color: var(--ink);
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.vn-timeline-track::before {
+  content: "";
+  position: absolute;
+  left: 21px;
+  top: 22px;
+  bottom: 22px;
+  width: 2px;
+  background: color-mix(in srgb, var(--line) 55%, transparent);
+}
+
+.vn-timeline-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+  padding: 6px 0;
+}
+
+.vn-timeline-dot {
+  position: relative;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  margin-top: 4px;
+  justify-self: center;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--panel) 94%, #000);
+}
+
+.vn-timeline-item.is-done .vn-timeline-dot {
+  background: var(--accent, #d97706);
+  border-color: var(--accent, #d97706);
+}
+
+.vn-timeline-item.is-current .vn-timeline-dot {
+  background: #fffaf1;
+  border-color: var(--accent, #d97706);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #d97706) 35%, transparent);
+}
+
+.vn-timeline-item.is-locked .vn-timeline-dot {
+  background: transparent;
+  opacity: 0.55;
+}
+
+.vn-timeline-copy {
+  min-width: 0;
+  padding-bottom: 8px;
+}
+
+.vn-timeline-item:last-child .vn-timeline-copy {
+  padding-bottom: 0;
+}
+
+.vn-timeline-title {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.vn-timeline-meta {
+  margin: 2px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+}
+
+.vn-timeline-item.is-current .vn-timeline-title {
+  color: var(--ink);
+}
+
+.vn-timeline-item.is-locked {
+  opacity: 0.48;
+}
+
+.vn-timeline-revisit {
+  appearance: none;
+  display: inline-block;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.vn-notebook-body {
+  display: grid;
+  gap: 14px;
+  overflow: auto;
+}
+
+.vn-notebook-body h3 {
+  margin: 0 0 6px;
+  font-size: 0.92rem;
+}
+
+.vn-notebook-body ol {
+  margin: 0;
+  padding-left: 1.1rem;
 }
 
 .vn-hud-actions {
@@ -818,7 +1044,8 @@ body:has(.vn-page) .site-footer {
 .vn-screen.is-reduced-motion .vn-background,
 .vn-screen.is-reduced-motion .vn-actor,
 .vn-screen.is-reduced-motion .vn-veil,
-.vn-screen.is-reduced-motion .vn-hud-btn {
+.vn-screen.is-reduced-motion .vn-hud-btn,
+.vn-screen.is-reduced-motion .vn-timeline-now::after {
   transition: none;
   animation: none;
 }

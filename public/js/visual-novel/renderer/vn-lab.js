@@ -1,14 +1,14 @@
 /**
- * Story tab on 1.5. The lab and theory panels stay separate; /vn/projectile stays the fullscreen route.
+ * Story tab on a lab page. Lab and theory panels stay separate; /vn/projectile stays the fullscreen route.
  * Story and learning talk only through the lab bus.
  */
 
 import { decorateActionButtons } from "../../platform/lab-kit.js";
 import { LAB_EVENTS } from "../../shared/lab-events.js";
 import { mountVnScreen, vnScreenMarkup } from "./vn-screen.js";
-import { projectileArrivalStory } from "../stories/projectile-motion/arrival.js";
+import { quietVectorStory } from "../stories/projectile-motion/quiet-vector.js";
 
-export function bindVnLab(root, { bus, story = projectileArrivalStory } = {}) {
+export function bindVnLab(root, { bus, story = quietVectorStory } = {}) {
   const panel = root?.querySelector?.("#panel-story");
   const tab = root?.querySelector?.("#tab-btn-story");
   if (!panel || !tab) return () => {};

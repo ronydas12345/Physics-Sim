@@ -33,6 +33,7 @@
     <link rel="stylesheet" href="/css/platform.css" />
     <link rel="stylesheet" href="/css/tutorial.css" />
     <link rel="stylesheet" href="/css/vn.css" />
+    <link rel="stylesheet" href="/css/scenarios.css" />
   </head>
   <body class="projectile-page">
     <div id="page-root">
@@ -62,6 +63,7 @@
           Story
         </button>
       </nav>
+      <div id="visual-mode-host"></div>
 
       <div id="panel-lab" role="tabpanel" aria-labelledby="tab-btn-lab">
         <div class="workspace">
@@ -304,6 +306,29 @@
                 </dl>
               </div>
             </div>
+            <details class="theory-derive">
+              <summary>
+                <span class="theory-derive-summary">Show derivation</span>
+                <span class="theory-derive-hint">every step, same colors</span>
+              </summary>
+              <div class="theory-derive-body">
+                <p class="theory-derive-lead">A launch velocity is one vector. Gravity has no horizontal component, so the x-motion is constant-v while the y-motion is constant-a.</p>
+                <ol class="theory-derive-steps">
+                  <li class="theory-derive-step">
+                    <p class="theory-derive-eq"><span class="eq-sym eq-sym-v">v</span><sub>x</sub> = <span class="eq-sym eq-sym-v">v₀</span> cos<span class="eq-sym eq-sym-th">θ</span>, &nbsp; <span class="eq-sym eq-sym-a">v</span><sub>y0</sub> = <span class="eq-sym eq-sym-v">v₀</span> sin<span class="eq-sym eq-sym-th">θ</span></p>
+                    <p class="theory-derive-note">Resolve the launch speed into components. θ is measured from the horizontal, so cosine is the adjacent (x) part.</p>
+                  </li>
+                  <li class="theory-derive-step">
+                    <p class="theory-derive-eq"><span class="eq-sym eq-sym-a">a</span><sub>x</sub> = 0, &nbsp; <span class="eq-sym eq-sym-a">a</span><sub>y</sub> = −<span class="eq-sym eq-sym-g">g</span></p>
+                    <p class="theory-derive-note">No horizontal force (ignore air). Vertical leftover force is weight, so a<sub>y</sub> is −g if +y is up.</p>
+                  </li>
+                  <li class="theory-derive-step">
+                    <p class="theory-derive-eq"><span class="eq-sym eq-sym-v">v</span><sub>x</sub> = constant, &nbsp; <span class="eq-sym eq-sym-a">v</span><sub>y</sub> = <span class="eq-sym eq-sym-v">v₀</span> sin<span class="eq-sym eq-sym-th">θ</span> − <span class="eq-sym eq-sym-g">g</span><span class="eq-sym eq-sym-t">t</span></p>
+                    <p class="theory-derive-note">Apply v = v₀ + at on each axis separately. The two motions share a clock t but never mix into one 2-D acceleration.</p>
+                  </li>
+                </ol>
+              </div>
+            </details>
           </section>
 
           <section class="theory-block theory-visual-card">
@@ -327,6 +352,37 @@
                 </dl>
               </div>
             </div>
+            <details class="theory-derive">
+              <summary>
+                <span class="theory-derive-summary">Show derivation</span>
+                <span class="theory-derive-hint">every step, same colors</span>
+              </summary>
+              <div class="theory-derive-body">
+                <p class="theory-derive-lead">On flat ground the projectile lands when y returns to zero. Range is the horizontal motion during that flight time. The double-angle identity is why 45° is the peak and why 30° and 60° match.</p>
+                <ol class="theory-derive-steps">
+                  <li class="theory-derive-step">
+                    <p class="theory-derive-eq"><span class="eq-sym eq-sym-x">y</span>(<span class="eq-sym eq-sym-t">t</span>) = (<span class="eq-sym eq-sym-v">v₀</span> sin<span class="eq-sym eq-sym-th">θ</span>)<span class="eq-sym eq-sym-t">t</span> − ½ <span class="eq-sym eq-sym-g">g</span><span class="eq-sym eq-sym-t">t</span>² = 0</p>
+                    <p class="theory-derive-note">Landing on the launch height. Factor t: t = 0 is launch; the other root is the flight time.</p>
+                  </li>
+                  <li class="theory-derive-step">
+                    <p class="theory-derive-eq"><span class="eq-sym eq-sym-t">T</span> = 2 <span class="eq-sym eq-sym-v">v₀</span> sin<span class="eq-sym eq-sym-th">θ</span> / <span class="eq-sym eq-sym-g">g</span></p>
+                    <p class="theory-derive-note">Time to go up and come down. Larger v<sub>y0</sub> means a longer hang time.</p>
+                  </li>
+                  <li class="theory-derive-step">
+                    <p class="theory-derive-eq"><span class="eq-sym eq-sym-d">R</span> = <span class="eq-sym eq-sym-v">v</span><sub>x</sub> <span class="eq-sym eq-sym-t">T</span> = <span class="eq-sym eq-sym-v">v₀</span>² (2 sin<span class="eq-sym eq-sym-th">θ</span> cos<span class="eq-sym eq-sym-th">θ</span>) / <span class="eq-sym eq-sym-g">g</span></p>
+                    <p class="theory-derive-note">Horizontal velocity never changes, so range is v<sub>x</sub> times the flight time.</p>
+                  </li>
+                  <li class="theory-derive-step">
+                    <p class="theory-derive-eq"><span class="eq-sym eq-sym-d">R</span> = <span class="eq-sym eq-sym-v">v₀</span>² sin(2<span class="eq-sym eq-sym-th">θ</span>) / <span class="eq-sym eq-sym-g">g</span></p>
+                    <p class="theory-derive-note">Trig identity 2 sinθ cosθ = sin(2θ). sin(2θ) peaks at 45° and has the same value at 30° and 60°.</p>
+                  </li>
+                  <li class="theory-derive-step">
+                    <p class="theory-derive-eq"><span class="eq-sym eq-sym-k">H</span> = (<span class="eq-sym eq-sym-v">v₀</span> sin<span class="eq-sym eq-sym-th">θ</span>)² / (2 <span class="eq-sym eq-sym-g">g</span>)</p>
+                    <p class="theory-derive-note">At the peak v<sub>y</sub> = 0. Use v² = v₀² + 2aΔy with a = −g, or take y(T/2). Height keeps rising toward 90°.</p>
+                  </li>
+                </ol>
+              </div>
+            </details>
           </section>
 
           <section class="theory-block theory-graphs-block">

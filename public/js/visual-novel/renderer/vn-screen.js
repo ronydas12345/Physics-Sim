@@ -1,7 +1,8 @@
 import { LAB_EVENTS } from "../../shared/lab-events.js";
 import { createTypewriter } from "../controls/typewriter.js";
+import { labWaitKey } from "../engine/conditions.js";
 import { createNarrativeSession } from "../engine/narrative-engine.js";
-import { projectileArrivalStory } from "../stories/projectile-motion/arrival.js";
+import { quietVectorStory } from "../stories/projectile-motion/quiet-vector.js";
 import {
   AUTO_DELAYS,
   CHECKPOINT_LABELS,
@@ -22,6 +23,7 @@ import {
 } from "../saves/vn-saves.js";
 import { backgroundMarkup } from "./backgrounds.js";
 import { spriteMarkup, spriteSvg } from "./sprites.js";
+import { mountStoryScene } from "./vn-scene.js";
 
 function escapeHtml(value) {
   return String(value)
@@ -52,6 +54,8 @@ const HUD_PATHS = {
   replay: `<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 5v5h5M19 19v-5h-5M6.5 10A7 7 0 0 1 19 9M17.5 14A7 7 0 0 1 5 15"/>`,
   close: `<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M7 7l10 10M17 7 7 17"/>`,
   finish: `<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M5 8.2h14v11.2H5z"/><path fill="currentColor" d="M5 8.2 7.2 4.8h9.6L19 8.2z"/><path fill="none" stroke="var(--panel, #fffaf1)" stroke-width="1.8" d="M9 13.4h6"/>`,
+  notebook: `<path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M7 4.5h11v15H7z"/><path fill="none" stroke="currentColor" stroke-width="1.8" d="M7 4.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M10 8h5M10 11.5h5M10 15h3"/>`,
+  lab: `<path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M8 4.5h8v3l-2.2 5.2v5.8H10.2v-5.8L8 7.5z"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M10.2 18.5h3.6"/>`,
 };
 
 function hudButton(attrs, label, icon) {
@@ -68,7 +72,7 @@ function setHudLabel(button, label, icon) {
   if (icon && svg && HUD_PATHS[icon]) svg.innerHTML = HUD_PATHS[icon];
 }
 
-export function vnScreenMarkup(story = projectileArrivalStory) {
+export function vnScreenMarkup(story = quietVectorStory) {
   const actors = Object.entries(story.characters || {})
     .map(([id, character]) =>
       spriteMarkup(id, { expression: "neutral", position: character.position || "left", name: character.name }),
@@ -87,8 +91,14 @@ export function vnScreenMarkup(story = projectileArrivalStory) {
         <div class="vn-veil" data-vn-veil></div>
         <div class="vn-stage" data-vn-stage>${actors}</div>
         <div class="vn-hud" data-vn-ui>
-          <p class="vn-checkpoint" data-vn-checkpoint hidden></p>
+          <div class="vn-hud-left">
+            <details class="vn-timeline" data-vn-timeline>
+              <summary class="vn-timeline-now" data-vn-checkpoint>Chapter</summary>
+              <ol class="vn-timeline-track" data-vn-chapters hidden></ol>
+            </details>
+          </div>
           <div class="vn-hud-actions">
+            ${hudButton("data-vn-notebook", "Notebook", "notebook")}
             ${hudButton('data-vn-pause', "Menu", "menu")}
             ${hudButton('data-vn-auto aria-pressed="false"', "Auto", "auto")}
             ${hudButton("data-vn-skip", "Skip", "skip")}
@@ -117,6 +127,7 @@ export function vnScreenMarkup(story = projectileArrivalStory) {
         <button type="button" class="btn primary" data-vn-resume>Resume</button>
         <button type="button" class="btn ghost-paper" data-vn-open-saves>Save / Load</button>
         <button type="button" class="btn ghost-paper" data-vn-open-history>Dialogue history</button>
+        <button type="button" class="btn ghost-paper" data-vn-open-notebook>Investigation notebook</button>
         <button type="button" class="btn ghost-paper" data-vn-open-settings>Settings</button>
         <button type="button" class="btn ghost-paper" data-vn-replay>Replay chapter</button>
         <a class="btn ghost-paper" href="/simulations/module-1/1-5" data-vn-back-lab>Return to 1.5</a>
@@ -142,6 +153,14 @@ export function vnScreenMarkup(story = projectileArrivalStory) {
           ${hudButton("data-vn-close-history", "Close", "close")}
         </header>
         <ol class="vn-history-list" data-vn-history-list></ol>
+      </aside>
+      <aside class="vn-panel vn-notebook-panel" data-vn-notebook-panel hidden>
+        <header class="vn-panel-head">
+          <h2>Investigation notebook</h2>
+          ${hudButton("data-vn-close-notebook", "Close", "close")}
+        </header>
+        <p class="vn-save-note">Discoveries and evidence stay with this story. Revisiting a lab does not erase them.</p>
+        <div class="vn-notebook-body" data-vn-notebook-body></div>
       </aside>
       <aside class="vn-panel vn-settings-panel" data-vn-settings-panel hidden>
         <header class="vn-panel-head">
@@ -187,7 +206,7 @@ export function vnScreenMarkup(story = projectileArrivalStory) {
           <span class="vn-finish-bracket vn-finish-bracket-br" aria-hidden="true"></span>
           <p class="vn-finish-kicker"><span class="vn-finish-pip" aria-hidden="true"></span> Facility archive · File closed</p>
           <h2>${escapeHtml(story.title)}</h2>
-          <p class="vn-finish-lede">Baseline recorded. The omitted condition remains open.</p>
+          <p class="vn-finish-lede">Investigation archived. Completing the story is not the same as finishing the experiment.</p>
           <dl class="vn-finish-meta">
             <div><dt>Channel</dt><dd>Story / 1.5</dd></div>
             <div><dt>Status</dt><dd>Closed</dd></div>
@@ -207,7 +226,7 @@ export function vnScreenMarkup(story = projectileArrivalStory) {
     </section>`;
 }
 
-export function mountVnScreen(root, { story = projectileArrivalStory, bus = null, mode = "immersive" } = {}) {
+export function mountVnScreen(root, { story = quietVectorStory, bus = null, mode = "immersive" } = {}) {
   const session = createNarrativeSession(story, { bus });
   const screen = root.querySelector("[data-vn-root]") || root;
   const bg = screen.querySelector("[data-vn-bg]");
@@ -227,6 +246,7 @@ export function mountVnScreen(root, { story = projectileArrivalStory, bus = null
     settings: screen.querySelector("[data-vn-settings-panel]"),
     saves: screen.querySelector("[data-vn-saves-panel]"),
     finish: screen.querySelector("[data-vn-finish-panel]"),
+    notebook: screen.querySelector("[data-vn-notebook-panel]"),
   };
   const saveStatus = screen.querySelector("[data-vn-save-status]");
   const importInput = screen.querySelector("[data-vn-import]");
@@ -240,12 +260,17 @@ export function mountVnScreen(root, { story = projectileArrivalStory, bus = null
   let autoArmedAt = 0;
   let raf = 0;
   let openPanel = null;
+  const storyScene = mountStoryScene(bg);
+  screen.classList.add("is-canvas-scene");
+  let lastSpeakerKey = Symbol();
+  let lastSceneBg = "";
 
   function menuOpen() {
     return Boolean(openPanel);
   }
 
   function showPanel(name) {
+    closeTimeline();
     openPanel = name;
     for (const [id, el] of Object.entries(panels)) {
       if (el) el.hidden = id !== name;
@@ -254,6 +279,7 @@ export function mountVnScreen(root, { story = projectileArrivalStory, bus = null
     if (name === "history") paintHistory();
     if (name === "settings") syncSettingsForm();
     if (name === "saves") paintSaves();
+    if (name === "notebook") paintNotebook();
     if (name === "finish") {
       endMenuArmed = false;
       screen.querySelector("[data-vn-finish-replay]")?.focus();
@@ -276,6 +302,7 @@ export function mountVnScreen(root, { story = projectileArrivalStory, bus = null
     screen.classList.toggle("is-captions-off", settings.captions === false);
     autoBtn?.setAttribute("aria-pressed", String(settings.autoMode));
     autoBtn?.classList.toggle("is-on", settings.autoMode);
+    storyScene.setReducedMotion(motionOff(settings));
   }
 
   function syncSettingsForm() {
@@ -364,10 +391,24 @@ export function mountVnScreen(root, { story = projectileArrivalStory, bus = null
     portraitEl.innerHTML = spriteSvg(view.speakerId, view.expression);
   }
 
+  function syncStoryScene(view, at = performance.now()) {
+    storyScene.setReducedMotion(motionOff(settings));
+    if (view.background !== lastSceneBg) {
+      storyScene.setBackground(view.background);
+      lastSceneBg = view.background;
+    }
+    if (view.speakerId !== lastSpeakerKey) {
+      storyScene.setSpeaker(view.speakerId, at, { snap: motionOff(settings) });
+      lastSpeakerKey = view.speakerId;
+    }
+  }
+
   function swapBackground(view) {
     if (!bg || view.background === bg.dataset.bg) return;
     const apply = () => {
       bg.dataset.bg = view.background;
+      storyScene.setBackground(view.background);
+      lastSceneBg = view.background;
       veil?.classList.remove("is-on");
     };
     if (motionOff(settings) || !settings.animateSprites || view.transition !== "fade") {
@@ -435,22 +476,111 @@ export function mountVnScreen(root, { story = projectileArrivalStory, bus = null
     historyList.scrollTop = historyList.scrollHeight;
   }
 
+  function sceneLabel(view) {
+    if (view.complete) return "Investigation complete";
+    if (view.checkpoint && CHECKPOINT_LABELS[view.checkpoint]) return CHECKPOINT_LABELS[view.checkpoint];
+    const current = view.chapters?.find((ch) => ch.current);
+    if (current) return `${current.index + 1}. ${current.title}`;
+    const here = view.checkpoint || "";
+    if (here) return here;
+    return view.sceneId || "Chapter";
+  }
+
+  function closeTimeline() {
+    const timeline = screen.querySelector("[data-vn-timeline]");
+    if (timeline) timeline.open = false;
+  }
+
   function paintCheckpoint(view) {
     if (!checkpointEl) return;
-    checkpointEl.hidden = false;
-    if (view.complete) {
-      checkpointEl.textContent = "Chapter complete";
+    const label = sceneLabel(view);
+    checkpointEl.textContent = label;
+    checkpointEl.setAttribute("aria-label", `Story timeline. ${label}`);
+  }
+
+  function paintChapters(view) {
+    const timeline = screen.querySelector("[data-vn-timeline]");
+    const host = screen.querySelector("[data-vn-chapters]");
+    if (!host) return;
+    const chapters = view.chapters || [];
+    timeline?.classList.toggle("is-static", chapters.length === 0);
+    if (!chapters.length) {
+      host.hidden = true;
+      host.innerHTML = "";
       return;
     }
-    const here = view.checkpoint ? CHECKPOINT_LABELS[view.checkpoint] || view.checkpoint : "";
-    const next = view.nextCheckpoint
-      ? CHECKPOINT_LABELS[story.scenes[view.nextCheckpoint]?.checkpoint] || view.nextCheckpoint
-      : "";
-    if (!next || next === here) {
-      checkpointEl.textContent = here || "Chapter end";
-      return;
-    }
-    checkpointEl.textContent = here ? `${here} · Next: ${next}` : `Next: ${next}`;
+    host.hidden = false;
+    host.innerHTML = chapters
+      .map((ch) => {
+        const state = !ch.unlocked ? "locked" : ch.current ? "current" : ch.complete ? "done" : "open";
+        let meta = "Open";
+        if (!ch.unlocked) meta = "Locked";
+        else if (ch.current && view.waitingForLab) meta = "Guided lab";
+        else if (ch.current && view.complete) meta = "Closed";
+        else if (ch.current) meta = "In progress";
+        else if (ch.complete) meta = "Lab filed";
+        const revisit =
+          ch.complete && ch.waitFor
+            ? `<button type="button" class="vn-timeline-revisit" data-vn-revisit="${escapeHtml(ch.waitFor)}">Revisit lab</button>`
+            : "";
+        return `<li class="vn-timeline-item is-${state}">
+          <span class="vn-timeline-dot" aria-hidden="true"></span>
+          <div class="vn-timeline-copy">
+            <p class="vn-timeline-title">${ch.index + 1}. ${escapeHtml(ch.title)}</p>
+            <p class="vn-timeline-meta">${meta}</p>
+            ${revisit}
+          </div>
+        </li>`;
+      })
+      .join("");
+  }
+
+  function paintNotebook() {
+    const body = screen.querySelector("[data-vn-notebook-body]");
+    if (!body) return;
+    const view = session.view();
+    const notes = view.notebook || [];
+    const evidence = view.evidence || [];
+    const labs = view.chapters?.filter((ch) => ch.complete) || [];
+    const list = (items, empty) =>
+      items.length
+        ? `<ol>${items
+            .map(
+              (item) =>
+                `<li><p class="vn-history-speaker">${escapeHtml(item.title || item.id)}</p><p class="vn-history-scene">${escapeHtml(item.chapter || "")}</p><p>${escapeHtml(item.text || "")}</p></li>`,
+            )
+            .join("")}</ol>`
+        : `<p class="vn-muted">${empty}</p>`;
+    body.innerHTML = `
+      <section>
+        <h3>Notes</h3>
+        ${list(notes, "No notes yet. Finish a guided lab to file the first page.")}
+      </section>
+      <section>
+        <h3>Evidence</h3>
+        ${list(evidence, "No evidence recorded yet.")}
+      </section>
+      <section>
+        <h3>Labs</h3>
+        ${
+          labs.length
+            ? `<ol>${labs.map((ch) => `<li>${ch.index + 1}. ${escapeHtml(ch.title)} — filed</li>`).join("")}</ol>`
+            : `<p class="vn-muted">No guided labs completed yet.</p>`
+        }
+      </section>`;
+  }
+
+  function emitAwaitLab(view, { revisit = false, waitFor = view.waitFor } = {}) {
+    const spec = story.labs?.[waitFor] || view.lab;
+    bus?.emit(LAB_EVENTS.STORY_AWAITS_LAB, {
+      storyId: view.storyId,
+      sceneId: view.sceneId,
+      waitFor,
+      tutorialId: spec?.tutorialId || null,
+      params: spec?.params || null,
+      title: spec?.title || null,
+      revisit,
+    });
   }
 
   function beginLine(view, at = performance.now()) {
@@ -466,6 +596,7 @@ export function mountVnScreen(root, { story = projectileArrivalStory, bus = null
     if (lineKey(view) !== lastLine) beginLine(view, at);
     const typed = tw.tick(at);
     swapBackground(view);
+    syncStoryScene(view, at);
     if (speakerEl) speakerEl.textContent = view.speaker || "—";
     if (lineEl) {
       lineEl.textContent = typed.text;
@@ -475,6 +606,7 @@ export function mountVnScreen(root, { story = projectileArrivalStory, bus = null
     paintActors(view);
     paintChoices(view);
     paintCheckpoint(view);
+    paintChapters(view);
     if (view.sceneId !== lastScene) {
       lastScene = view.sceneId;
       bus?.emit(LAB_EVENTS.STORY_SCENE_UNLOCKED, { storyId: view.storyId, sceneId: view.sceneId });
@@ -492,12 +624,12 @@ export function mountVnScreen(root, { story = projectileArrivalStory, bus = null
       setHudLabel(nextBtn, "Continue", "continue");
       if (hintEl) hintEl.textContent = "A lab event updated the story. Continue keeps you on the rails until the guided run finishes.";
     } else if (view.waitingForLab) {
-      if (view.waitFor === "lab-complete") {
-        setHudLabel(nextBtn, "Go to Lab", "continue");
-        if (hintEl) hintEl.textContent = "Finish the guided path on the Lab tab. This chapter continues after that run.";
-      } else {
-        setHudLabel(nextBtn, "Continue", "continue");
-        if (hintEl) hintEl.textContent = "Launch on the lab to continue. Skip will not bypass this.";
+      setHudLabel(nextBtn, "Go to Lab", "continue");
+      if (hintEl) {
+        hintEl.textContent =
+          view.waitFor === "lab-complete" || String(view.waitFor || "").startsWith("lab:")
+            ? "Finish the guided path on the Lab tab. The story resumes at this line with your measurements."
+            : "Open the Lab tab and complete that action. This chapter continues afterward.";
       }
     } else if (view.awaitingChoice) {
       if (hintEl) hintEl.textContent = "Choose a path. Later lines can remember this. Skip will not pick for you.";
@@ -512,6 +644,11 @@ export function mountVnScreen(root, { story = projectileArrivalStory, bus = null
 
   function step() {
     if (menuOpen()) return;
+    const timeline = screen.querySelector("[data-vn-timeline]");
+    if (timeline?.open) {
+      timeline.open = false;
+      return;
+    }
     const view = session.view();
     if (!tw.view().complete && !view.awaitingChoice) {
       tw.complete();
@@ -526,10 +663,8 @@ export function mountVnScreen(root, { story = projectileArrivalStory, bus = null
       return;
     }
     if (view.waitingForLab) {
-      if (view.waitFor === "lab-complete") {
-        bus?.emit(LAB_EVENTS.STORY_AWAITS_LAB, { storyId: view.storyId, sceneId: view.sceneId });
-        if (mode === "tab") document.getElementById("tab-btn-lab")?.click();
-      }
+      emitAwaitLab(view);
+      if (mode === "tab") document.getElementById("tab-btn-lab")?.click();
       return;
     }
     if (view.complete) {
@@ -548,6 +683,7 @@ export function mountVnScreen(root, { story = projectileArrivalStory, bus = null
       lineEl.textContent = typed.text;
       lineEl.classList.toggle("is-typing", !typed.complete && !view.awaitingChoice);
     }
+    syncStoryScene(view, at);
     if (
       settings.autoMode &&
       !menuOpen() &&
@@ -589,6 +725,11 @@ export function mountVnScreen(root, { story = projectileArrivalStory, bus = null
     if (event.target.closest("input, textarea, select")) return;
     if (event.key === "Escape") {
       event.preventDefault();
+      const timeline = screen.querySelector("[data-vn-timeline]");
+      if (timeline?.open) {
+        timeline.open = false;
+        return;
+      }
       if (menuOpen()) closePanels();
       else if (session.view().complete) showPanel("finish");
       else showPanel("pause");
@@ -607,6 +748,7 @@ export function mountVnScreen(root, { story = projectileArrivalStory, bus = null
     }
     if (event.key === "s" || event.key === "S") {
       event.preventDefault();
+      closeTimeline();
       if (event.shiftKey) session.skipAll();
       else session.skipToCheckpoint();
       persistAutosave();
@@ -635,6 +777,7 @@ export function mountVnScreen(root, { story = projectileArrivalStory, bus = null
   screen.querySelector("[data-vn-skip]")?.addEventListener("click", (event) => {
     event.stopPropagation();
     if (menuOpen()) return;
+    closeTimeline();
     session.skipToCheckpoint();
     persistAutosave();
     paint();
@@ -642,6 +785,7 @@ export function mountVnScreen(root, { story = projectileArrivalStory, bus = null
   screen.querySelector("[data-vn-skip-all]")?.addEventListener("click", (event) => {
     event.stopPropagation();
     if (menuOpen()) return;
+    closeTimeline();
     session.skipAll();
     persistAutosave();
     paint();
@@ -654,6 +798,34 @@ export function mountVnScreen(root, { story = projectileArrivalStory, bus = null
   screen.querySelector("[data-vn-open-history]")?.addEventListener("click", (event) => {
     event.stopPropagation();
     showPanel("history");
+  });
+  screen.querySelector("[data-vn-notebook]")?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    if (openPanel === "notebook") closePanels();
+    else showPanel("notebook");
+  });
+  screen.querySelector("[data-vn-open-notebook]")?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    showPanel("notebook");
+  });
+  screen.querySelector("[data-vn-close-notebook]")?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    closePanels();
+  });
+  const timelineEl = screen.querySelector("[data-vn-timeline]");
+  timelineEl?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const button = event.target.closest("[data-vn-revisit]");
+    if (!button) return;
+    closeTimeline();
+    emitAwaitLab(session.view(), { revisit: true, waitFor: button.dataset.vnRevisit });
+    if (mode === "tab") document.getElementById("tab-btn-lab")?.click();
+  });
+  timelineEl?.addEventListener("toggle", () => {
+    if (timelineEl.classList.contains("is-static")) timelineEl.open = false;
+  });
+  checkpointEl?.addEventListener("click", (event) => {
+    if (timelineEl?.classList.contains("is-static")) event.preventDefault();
   });
   screen.querySelector("[data-vn-settings]")?.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -841,50 +1013,36 @@ export function mountVnScreen(root, { story = projectileArrivalStory, bus = null
   });
   window.addEventListener("keydown", onKey);
   const stopBus = [];
+  function hearLab(action, detail) {
+    const now = session.view();
+    const waiting = now.waitingForLab && now.waitFor === action;
+    session.notify(action, detail);
+    persistAutosave();
+    paint();
+    const labDone = action === "lab-complete" || String(action).startsWith("lab:");
+    if (waiting) {
+      session.advance();
+      persistAutosave();
+      paint();
+      bus.emit(LAB_EVENTS.STORY_RESUMES, { storyId: story.id, sceneId: session.view().sceneId });
+      return;
+    }
+    if (labDone) {
+      bus.emit(LAB_EVENTS.STORY_RESUMES, { storyId: story.id, sceneId: session.view().sceneId });
+    }
+  }
+
   if (bus) {
     stopBus.push(
-      bus.on(LAB_EVENTS.PROJECTILE_LAUNCHED, () => {
-        session.notify("launch");
-        persistAutosave();
-        paint();
-      }),
-      bus.on(LAB_EVENTS.PROJECTILE_LANDED, () => {
-        session.notify("land");
-        persistAutosave();
-        paint();
-      }),
-      bus.on(LAB_EVENTS.TRIAL_RECORDED, () => {
-        session.notify("record-trial");
-        persistAutosave();
-        paint();
-      }),
-      bus.on(LAB_EVENTS.LAUNCH_ANGLE_CHANGED, (detail) => {
-        session.notify("angle", detail);
-        persistAutosave();
-        paint();
-      }),
-      bus.on(LAB_EVENTS.TUTORIAL_BRANCH_CHANGED, (detail) => {
-        session.notify("tutorial-branch", detail);
-        persistAutosave();
-        paint();
-      }),
-      bus.on(LAB_EVENTS.TUTORIAL_HINT_REQUESTED, (detail) => {
-        session.notify("tutorial-hint", detail);
-        persistAutosave();
-        paint();
-      }),
-      bus.on(LAB_EVENTS.LAB_COMPLETED, () => {
-        const waiting = session.view().waitingForLab && session.view().waitFor === "lab-complete";
-        session.notify("lab-complete");
-        if (!waiting) {
-          persistAutosave();
-          return;
-        }
-        session.advance();
-        persistAutosave();
-        paint();
-        bus.emit(LAB_EVENTS.STORY_RESUMES, { storyId: story.id, sceneId: session.view().sceneId });
-      }),
+      bus.on(LAB_EVENTS.PROJECTILE_LAUNCHED, (detail) => hearLab("launch", detail)),
+      bus.on(LAB_EVENTS.PROJECTILE_LANDED, (detail) => hearLab("land", detail)),
+      bus.on(LAB_EVENTS.TRIAL_RECORDED, (detail) => hearLab("record-trial", detail)),
+      bus.on(LAB_EVENTS.LAUNCH_ANGLE_CHANGED, (detail) => hearLab("angle", detail)),
+      bus.on(LAB_EVENTS.NUDGED, () => hearLab("nudge")),
+      bus.on(LAB_EVENTS.EXPERIMENT_RESET, () => hearLab("reset")),
+      bus.on(LAB_EVENTS.TUTORIAL_BRANCH_CHANGED, (detail) => hearLab("tutorial-branch", detail)),
+      bus.on(LAB_EVENTS.TUTORIAL_HINT_REQUESTED, (detail) => hearLab("tutorial-hint", detail)),
+      bus.on(LAB_EVENTS.LAB_COMPLETED, (detail) => hearLab(labWaitKey(story, detail, session.view().waitFor), detail)),
     );
   }
 
@@ -899,6 +1057,7 @@ export function mountVnScreen(root, { story = projectileArrivalStory, bus = null
     window.removeEventListener("keydown", onKey);
     clearTimeout(veilTimer);
     cancelAnimationFrame(raf);
+    storyScene.destroy();
   };
 }
 
@@ -906,9 +1065,9 @@ export function vnPrototypePage() {
   return `
     <article class="vn-page">
       <header class="vn-page-head">
-        <p class="kicker">Visual novel prototype · Controls</p>
-        <h1>The Incomplete Report</h1>
-        <p>Text speed, auto, skip, history, and settings. This is not THE QUIET VECTOR.</p>
+        <p class="kicker">Visual novel · Story Mode</p>
+        <h1>The Quiet Vector</h1>
+        <p>Five-chapter investigation. Story launches Guided Lab and returns with your measurements.</p>
         <p class="sim-nav"><a href="/simulations/module-1/1-5">Open 1.5 Projectile Motion</a> · <a href="/about" data-link>Help / About</a></p>
       </header>
       ${vnScreenMarkup()}

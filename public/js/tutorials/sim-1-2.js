@@ -27,8 +27,14 @@ export const tutorials = {
         text("Acceleration is the signed rate of change of velocity. It can be zero while the object still moves."),
       ]),
       section("time", "Time and playback", "play", [
-        text("Play advances the shared clock. Pause and Step +0.1 s let you inspect a single instant."),
+        text("Play advances the shared clock. Pause, Step +0.1 s, and Step −0.1 s let you inspect a single instant. Click a paused graph to jump the clock."),
         action("Try Play, then Pause, then Reset from the header."),
+      ]),
+      section("interval", "Measurement interval", "interval", [
+        text("Average velocity and acceleration belong to a chosen window, not the whole lab by default. Shrink the window to approach the instantaneous readouts."),
+      ]),
+      section("scenario", "Scenario, Classic, and Story", "visual-mode", [
+        text("Scenario is the illustrated proving ground, rink, or coaster. Classic is the axis. Story keeps Mara and Elias and the same physics engine."),
       ]),
       section("camera", "Camera", "camera", [
         text("Origin keeps x = 0 in view and zooms out as the object recedes. Follow tracks the object. Stationary freezes the current window."),

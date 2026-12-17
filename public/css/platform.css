@@ -612,6 +612,16 @@ html.is-fullscreen #page-root,
   margin-top: 10px;
 }
 
+.scene-control-stack:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.scene-control-stack > .nudge-row:first-child {
+  margin-top: 10px;
+}
+
 .nudge-row.motion-inputs:has(.pos-input) {
   align-items: flex-end;
 }
@@ -813,6 +823,48 @@ html.is-fullscreen #page-root,
 
 .eq-status.is-uneq {
   background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+}
+
+.energy-meter {
+  position: relative;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ink) 82%, #1b2230);
+  margin: 0.35rem 0 0.75rem;
+}
+
+.energy-meter-fill {
+  height: 100%;
+  width: 0%;
+  background: color-mix(in srgb, var(--ok) 72%, var(--teal));
+  transition: width 80ms linear;
+}
+
+.energy-meter.is-neg .energy-meter-fill {
+  background: color-mix(in srgb, var(--accent) 78%, white);
+}
+
+.energy-meter.is-eq .energy-meter-fill {
+  background: color-mix(in srgb, var(--ok) 85%, white);
+}
+
+.energy-meter-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 12px "IBM Plex Mono", monospace;
+  color: #f7f3ea;
+  pointer-events: none;
+}
+
+.eq-live {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.9rem;
+  line-height: 1.45;
 }
 
 .conn-cards {
@@ -1038,29 +1090,37 @@ html.is-fullscreen #page-root,
   margin-bottom: 16px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
-  grid-template-rows: auto auto auto;
   gap: 14px;
   align-items: start;
+  align-content: start;
 }
 
 .sim-shell .stage {
-  display: contents;
+  display: flex;
+  flex-direction: column;
+  grid-column: 1;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  background: var(--well-bg);
+  overflow: hidden;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 
 .sim-shell .stage > canvas {
-  grid-column: 1;
-  grid-row: 1;
   min-width: 0;
-  border-radius: var(--radius);
+  flex: none;
+  border-radius: var(--radius) var(--radius) 0 0;
   border: var(--control-border-width, 1px) solid var(--line);
   background: var(--stage-canvas);
 }
 
 .sim-shell .transport {
-  grid-column: 1;
-  grid-row: 2;
-  border-radius: var(--radius) var(--radius) 0 0;
+  flex: none;
+  border-radius: 0;
   border: var(--control-border-width, 1px) solid var(--line);
+  border-top: 0;
   border-bottom: 0;
   padding: 10px 12px 8px;
   margin-bottom: 0;
@@ -1068,7 +1128,7 @@ html.is-fullscreen #page-root,
 
 .sim-shell .rail {
   grid-column: 2;
-  grid-row: 1 / -1;
+  grid-row: 1;
 }
 
 .sim-shell .rail .metrics-wide {
@@ -1076,16 +1136,14 @@ html.is-fullscreen #page-root,
 }
 
 .sim-shell .track-controls {
-  grid-column: 1;
-  grid-row: 3;
+  flex: none;
   background: var(--well-bg);
   color: var(--well-ink);
   border: var(--control-border-width, 1px) solid var(--line);
   border-top: 0;
-  border-radius: 0 0 var(--radius) var(--radius);
+  border-radius: 0;
   padding: 8px 18px 16px;
-  margin-top: -14px;
-  box-shadow: var(--shadow);
+  margin-top: 0;
 }
 
 .sim-shell .track-controls .control-head,
@@ -1182,29 +1240,12 @@ html.is-fullscreen #page-root,
     grid-template-columns: 1fr;
   }
 
-  .sim-shell .stage > canvas {
+  .sim-shell .stage {
     grid-column: 1;
-    grid-row: 1;
-  }
-
-  .sim-shell .transport {
-    grid-column: 1;
-    grid-row: 2;
-    border-radius: var(--radius);
-    border-bottom: var(--control-border-width, 1px) solid var(--line);
   }
 
   .sim-shell .rail {
     grid-column: 1;
-    grid-row: 3;
-  }
-
-  .sim-shell .track-controls {
-    grid-column: 1;
-    grid-row: 4;
-    margin-top: 0;
-    border-top: var(--control-border-width, 1px) solid var(--line);
-    border-radius: var(--radius);
   }
 
   .sim-shell .rail .metrics-wide {

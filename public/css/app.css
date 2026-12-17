@@ -634,6 +634,11 @@ h2 {
   background: color-mix(in srgb, var(--check) 28%, transparent);
 }
 
+.eq-sym-u {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 28%, transparent);
+}
+
 .eq-sym-x {
   color: var(--vy);
   background: color-mix(in srgb, var(--vy) 26%, transparent);
@@ -648,6 +653,110 @@ h2 {
 
 .eq-vars > div {
   display: contents;
+}
+
+.theory-derive {
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--field-bg) 50%, var(--panel));
+}
+
+.theory-derive summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+  padding: 10px 14px;
+  font-weight: 750;
+  color: var(--ink);
+}
+
+.theory-derive summary::-webkit-details-marker {
+  display: none;
+}
+
+.theory-derive summary::after {
+  content: "+";
+  font-family: var(--mono);
+  font-weight: 800;
+  color: var(--teal);
+}
+
+.theory-derive[open] summary::after {
+  content: "−";
+}
+
+.theory-derive-hint {
+  margin-right: auto;
+  margin-left: 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.theory-derive-body {
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.theory-derive-lead {
+  margin: 12px 0 10px;
+  max-width: 46em;
+  color: var(--ink);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.theory-derive-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  counter-reset: derive-step;
+}
+
+.theory-derive-step {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.theory-derive-step::before {
+  content: "Step " counter(derive-step);
+  counter-increment: derive-step;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.theory-derive-eq {
+  margin: 0;
+  font-family: var(--eq);
+  font-size: 1.12rem;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.theory-derive-eq sub,
+.theory-derive-eq sup {
+  font-size: 0.72em;
+}
+
+.theory-derive-note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.45;
 }
 
 .eq-vars dt {

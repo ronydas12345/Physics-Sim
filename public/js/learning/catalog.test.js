@@ -11,18 +11,19 @@ const PLATFORM_IDS = listedSimulationIds();
 
 test("every simulation has a learning-path definition that validates", () => {
   const ids = ["1-5", ...PLATFORM_IDS];
-  assert.deepEqual(
-    listLearningTutorials().map((def) => def.simulationId).sort(),
-    [...ids].sort(),
-  );
+  const listed = listLearningTutorials();
+  assert.deepEqual([...new Set(listed.map((def) => def.simulationId))].sort(), [...ids].sort());
+  for (const def of listed) {
+    assert.deepEqual(validateTutorialDefinition(def), [], def.id);
+    assert.equal(def.adapter.simulationId, def.simulationId, def.id);
+    assert.ok(def.adapter.events.length, def.id);
+    assert.ok(linearPath(def).includes("summary"), def.id);
+  }
   for (const id of ids) {
     const def = getLearningTutorial(id);
     assert.ok(def, id);
-    assert.deepEqual(validateTutorialDefinition(def), [], id);
-    assert.equal(def.adapter.simulationId, id, id);
-    assert.ok(def.adapter.events.length, id);
-    assert.ok(linearPath(def).includes("summary"), id);
   }
+  assert.equal(getLearningTutorial("1-5").id, "1-5-range-intro");
 });
 
 test("Newton's second law is the second-sim adapter check", () => {

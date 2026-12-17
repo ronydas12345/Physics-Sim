@@ -32,6 +32,23 @@ import { bindLearningTutorial } from "./learning/engine/instruction-window.js";
 import { LAB_EVENTS, bindSimEvents, createLabBus } from "./shared/lab-events.js";
 import { bindVnLab } from "./visual-novel/renderer/vn-lab.js";
 import { planetById, planetChipStyle, planetIcon, sceneForGravity } from "/lib/planets.js";
+import { challengeQuestionKey, createArenaScoreboard } from "/lib/challenge-scoreboard.js";
+import { createBasketballScene } from "./scenarios/basketball.js";
+import { createMissileScene } from "./scenarios/missile.js";
+import { createDroneScene } from "./scenarios/drone.js";
+import { createFacilityScene } from "./scenarios/facility.js";
+import {
+  bindVisualModeBar,
+  loadVisualPrefs,
+  saveVisualPrefs,
+  visualModeMarkup,
+} from "./scenarios/visual-mode.js";
+import {
+  hushScenarioAudio,
+  setScenarioMuted,
+  setScenarioVolume,
+  unlockScenarioAudio,
+} from "./scenarios/audio.js";
 
 const toolbarSlot = document.getElementById("lab-icon-toolbar");
 if (toolbarSlot && !toolbarSlot.querySelector("#btn-reset")) {
@@ -75,6 +92,31 @@ let showNet = true;
 let showVelocity = true;
 let showAccel = true;
 let yLock = null;
+const visualPrefs = loadVisualPrefs();
+let lastLabVisualMode = visualPrefs.mode === "classic" ? "classic" : "scenario";
+let storyViewTransient = false;
+const personified = {
+  basketball: createBasketballScene(),
+  missile: createMissileScene(),
+  drone: createDroneScene(),
+  facility: createFacilityScene(),
+};
+
+function canvasMode() {
+  return visualPrefs.mode;
+}
+
+function personifiedScene() {
+  const mode = canvasMode();
+  if (mode === "story") return personified.facility;
+  if (mode !== "scenario") return null;
+  return personified[visualPrefs.scenario] ?? null;
+}
+
+function eachPersonified(fn) {
+  Object.values(personified).forEach(fn);
+}
+let paintVisualBar = () => {};
 let challenge = {
   active: false,
   attempted: false,
@@ -82,6 +124,7 @@ let challenge = {
   lastMeasured: null,
   spec: null,
 };
+const arenaScoreboard = createArenaScoreboard();
 
 const els = {
   canvas: $("sim-canvas"),
@@ -130,6 +173,11 @@ const els = {
   velocityToggle: $("toggle-velocity"),
   accel: $("toggle-accel"),
 };
+
+const visualHost = $("visual-mode-host");
+if (visualHost) visualHost.innerHTML = visualModeMarkup(visualPrefs);
+setScenarioMuted(visualPrefs.muted);
+setScenarioVolume(visualPrefs.volume);
 
 const cameraHost = $("camera-host");
 if (cameraHost && !cameraHost.querySelector("[data-camera]")) {
@@ -297,24 +345,51 @@ function cameraLock() {
   };
 }
 
-function drawSim() {
-  if (activeTab !== "lab") return;
-  const scene = currentScene();
-  els.canvas.style.background = scene.skyBottom;
-  renderSimulation(els.canvas, {
+function simFrame() {
+  return {
     sim,
     pending: ui,
     predicted,
     ghost,
-    challenge: challenge.active ? { ...challenge.spec, active: true } : { active: false },
-    scene,
+    challenge,
+    scoreboard: arenaScoreboard.snapshot(),
+    scene: currentScene(),
+    planetId,
     cameraMode: camera.mode,
     cameraLock: cameraLock(),
     showForces,
     showVelocity,
     showAccel,
     showNet,
-  });
+  };
+}
+
+function scenarioActive() {
+  return Boolean(personifiedScene());
+}
+
+function drawSim() {
+  if (activeTab !== "lab") return;
+  const scene = currentScene();
+  els.canvas.style.background = scene.skyBottom;
+  if (scenarioActive()) {
+    personifiedScene().render(els.canvas, simFrame());
+  } else {
+    renderSimulation(els.canvas, {
+      sim,
+      pending: ui,
+      predicted,
+      ghost,
+      challenge: challenge.active ? { ...challenge.spec, active: true } : { active: false },
+      scene,
+      cameraMode: camera.mode,
+      cameraLock: cameraLock(),
+      showForces,
+      showVelocity,
+      showAccel,
+      showNet,
+    });
+  }
   renderFbd(els.fbd, { sim, showNet });
 }
 
@@ -474,7 +549,7 @@ function setPlanet(id) {
   applyUiFromSliders();
 }
 
-function doLaunch() {
+function firePhysicsLaunch() {
   sim = startLaunch(createLaunchState(ui));
   acc = 0;
   setButtonLabel(els.pause, "Pause");
@@ -484,7 +559,31 @@ function doLaunch() {
   labBus.emit(LAB_EVENTS.PROJECTILE_LAUNCHED, labSnapshot());
 }
 
+function doLaunch() {
+  unlockScenarioAudio();
+  if (scenarioActive()) {
+    sim = createLaunchState(ui);
+    acc = 0;
+    personifiedScene().cueLaunch({
+      vertical: Number(ui.angleDeg) === 90,
+      challengeActive: Boolean(challenge.active),
+      onRelease: firePhysicsLaunch,
+    });
+    setButtonLabel(els.pause, "Pause");
+    refreshPredicted();
+    updateLive();
+    drawAll();
+    return;
+  }
+  firePhysicsLaunch();
+}
+
 function doPause() {
+  if (scenarioActive() && personifiedScene().isCinematic()) {
+    const paused = personifiedScene().togglePause();
+    setButtonLabel(els.pause, paused ? "Resume" : "Pause");
+    return;
+  }
   if (!sim.isRunning || sim.landed) return;
   if (sim.isPaused) {
     resumeSim(sim);
@@ -495,15 +594,24 @@ function doPause() {
   }
 }
 
+function pauseButtonLabel() {
+  if (scenarioActive() && personifiedScene().isCinematic()) {
+    return personifiedScene().isPaused() ? "Resume" : "Pause";
+  }
+  return sim.isPaused ? "Resume" : "Pause";
+}
+
 function doStep() {
   if (sim.landed) return;
-  if (!sim.isRunning) sim = startLaunch(createLaunchState(ui));
+  unlockScenarioAudio();
+  if (scenarioActive() && personifiedScene().isCinematic()) personifiedScene().skipToPhysics();
+  else if (!sim.isRunning) firePhysicsLaunch();
   sim.isPaused = false;
   const n = Math.max(1, Math.round(0.1 / Math.max(sim.dt, 0.001)));
   for (let i = 0; i < n && sim.isRunning && !sim.landed; i += 1) step(sim);
   if (sim.landed) onLanded();
   else pauseSim(sim);
-  setButtonLabel(els.pause, sim.isPaused ? "Resume" : "Pause");
+  setButtonLabel(els.pause, pauseButtonLabel());
   updateLive();
   drawAll();
 }
@@ -521,10 +629,21 @@ function doCheck() {
   }
   challenge.attempted = true;
   challenge.lastMeasured = measuredGoal(sim, challenge.spec.goalKey);
+  const err = rangeError(challenge.lastMeasured, challenge.spec.goalValue);
+  const close = err.abs <= goalTolerance(challenge.spec.goalKey, challenge.spec.goalValue);
+  if (!arenaScoreboard.graded) {
+    const applied = arenaScoreboard.grade(close);
+    if (applied.applied && scenarioActive() && visualPrefs.scenario === "basketball") {
+      personified.basketball.notifyGrade?.(close);
+    }
+  }
   describeChallengeFeedback();
+  drawAll();
 }
 
 function doReset() {
+  hushScenarioAudio();
+  eachPersonified((scene) => scene.reset());
   sim = createLaunchState(ui);
   acc = 0;
   setButtonLabel(els.pause, "Pause");
@@ -532,6 +651,44 @@ function doReset() {
   updateLive();
   drawAll();
   labBus.emit(LAB_EVENTS.EXPERIMENT_RESET, labSnapshot());
+}
+
+function applyVisualMode(prefs) {
+  unlockScenarioAudio();
+  setScenarioMuted(prefs.muted);
+  setScenarioVolume(prefs.volume);
+  storyViewTransient = false;
+  if (prefs.mode === "classic" || prefs.mode === "scenario") {
+    lastLabVisualMode = prefs.mode;
+  }
+  if (activeTab !== "lab") showTab("lab");
+  if (prefs.mode === "classic") {
+    eachPersonified((scene) => {
+      if (scene.isCinematic()) scene.reset();
+    });
+  } else if ((prefs.mode === "scenario" || prefs.mode === "story") && !sim.isRunning && !sim.landed) {
+    eachPersonified((scene) => scene.reset());
+  }
+  drawAll();
+}
+
+function enterStoryView({ persist } = {}) {
+  if (visualPrefs.mode !== "story") {
+    storyViewTransient = !persist;
+    visualPrefs.mode = "story";
+    if (persist) saveVisualPrefs(visualPrefs);
+    paintVisualBar();
+  } else if (persist) {
+    storyViewTransient = false;
+    saveVisualPrefs(visualPrefs);
+  }
+}
+
+function restoreLabVisualIfTransient() {
+  if (!storyViewTransient) return;
+  storyViewTransient = false;
+  visualPrefs.mode = lastLabVisualMode === "classic" ? "classic" : "scenario";
+  paintVisualBar();
 }
 
 function pushTrial({ angleDeg, v0, g, time, maxHeight, range }) {
@@ -664,6 +821,7 @@ function loadChallenge(spec) {
   challenge.attempted = false;
   challenge.revealed = false;
   challenge.lastMeasured = null;
+  arenaScoreboard.beginQuestion(challengeQuestionKey(spec, String(Date.now())));
   applyChallengeGivens(spec);
   renderChallengeCard();
   describeChallengeFeedback();
@@ -682,6 +840,7 @@ function setChallenge(on) {
   if (on) newChallenge();
   else {
     challenge.spec = null;
+    arenaScoreboard.reset();
     setControlsEnabled();
     syncReadouts();
     refreshPredicted();
@@ -704,6 +863,7 @@ function onLanded() {
     challenge.lastMeasured = measuredGoal(sim, challenge.spec.goalKey);
     describeChallengeFeedback();
   }
+  if (scenarioActive()) personifiedScene().notifyLanded(simFrame());
 }
 
 bindTheoryVisuals(document);
@@ -722,6 +882,8 @@ function showTab(name) {
   els.tabLab.setAttribute("aria-selected", String(lab));
   els.tabTheory.setAttribute("aria-selected", String(theory));
   els.tabStory?.setAttribute("aria-selected", String(story));
+  const visualHostEl = $("visual-mode-host");
+  if (visualHostEl) visualHostEl.hidden = !lab;
   requestAnimationFrame(() => {
     drawAll();
   });
@@ -797,12 +959,14 @@ els.planetBackgrounds?.addEventListener("change", () => {
   drawAll();
 });
 
+window.addEventListener("pointerdown", () => unlockScenarioAudio(), { once: true });
 window.addEventListener("keydown", (event) => {
   if (activeTab !== "lab") return;
   if (event.target.matches("input, textarea, button")) return;
   if (event.code === "Space") {
     event.preventDefault();
-    if (sim.isRunning && !sim.landed) doPause();
+    if (scenarioActive() && personifiedScene().isCinematic()) doPause();
+    else if (sim.isRunning && !sim.landed) doPause();
     else doLaunch();
   }
   if (event.key === "r" || event.key === "R") doReset();
@@ -815,6 +979,11 @@ let wasRunning = false;
 function tick(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  const sceneDt = dt * playback;
+  const freezeScene =
+    (sim.isRunning && sim.isPaused) ||
+    (scenarioActive() && personifiedScene().isCinematic() && personifiedScene().isPaused());
+  if (scenarioActive() && !freezeScene) personifiedScene().tick(sceneDt, simFrame());
   if (sim.isRunning && !sim.isPaused) {
     acc += dt * playback;
     while (acc >= sim.dt && sim.isRunning && !sim.isPaused) {
@@ -829,7 +998,7 @@ function tick(now) {
     onLanded();
   }
   updateLive();
-  setButtonLabel(els.pause, sim.isPaused ? "Resume" : "Pause");
+  setButtonLabel(els.pause, pauseButtonLabel());
   drawSim();
   requestAnimationFrame(tick);
 }
@@ -846,6 +1015,31 @@ resize.observe(els.graphRange);
 resize.observe(els.graphHeight);
 resize.observe(els.graphTheoryRange);
 resize.observe(els.graphTheoryHeight);
+
+paintVisualBar = bindVisualModeBar(document, { prefs: visualPrefs, onChange: applyVisualMode });
+labBus.on(LAB_EVENTS.STORY_AWAITS_LAB, (detail = {}) => {
+  enterStoryView({ persist: false });
+  const params = detail.params || {};
+  let changed = false;
+  if (els.angle && !els.angle.disabled && Number.isFinite(Number(params.angleDeg))) {
+    els.angle.value = String(params.angleDeg);
+    changed = true;
+  }
+  if (els.velocity && !els.velocity.disabled && Number.isFinite(Number(params.v0))) {
+    els.velocity.value = String(params.v0);
+    changed = true;
+  }
+  if (els.gravity && !els.gravity.disabled && Number.isFinite(Number(params.g))) {
+    els.gravity.value = String(params.g);
+    changed = true;
+  }
+  if (changed) applyUiFromSliders();
+  if (activeTab !== "lab") showTab("lab");
+  else drawAll();
+});
+labBus.on(LAB_EVENTS.STORY_RESUMES, () => {
+  restoreLabVisualIfTransient();
+});
 
 const pageRoot = document.getElementById("page-root") || document.body;
 bindSimEvents(pageRoot, labBus);

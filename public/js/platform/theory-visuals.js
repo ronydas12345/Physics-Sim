@@ -3,7 +3,8 @@
  *
  * Future simulations should build the Theory tab with theoryPage({ title, lead, cards, graphs }).
  * Each card: short title, anim id, color-coded eq via S/eqLines, vars list, caption that
- * names the matching colors in the animation. graphs: [{ id, title, caption }] from THEORY_GRAPHS.
+ * names the matching colors in the animation. Non-fundamental formulas add derive: { lead, steps }
+ * so students can expand a same-color walkthrough. graphs: [{ id, title, caption }] from THEORY_GRAPHS.
  */
 
 import { themeVar } from "./theme.js";
@@ -21,6 +22,7 @@ export const S = {
   m: (t = "m") => `<span class="eq-sym eq-sym-m">${t}</span>`,
   w: (t = "W") => `<span class="eq-sym eq-sym-w">${t}</span>`,
   k: (t = "K") => `<span class="eq-sym eq-sym-k">${t}</span>`,
+  u: (t = "U") => `<span class="eq-sym eq-sym-u">${t}</span>`,
   th: (t = "θ") => `<span class="eq-sym eq-sym-th">${t}</span>`,
   g: (t = "g") => `<span class="eq-sym eq-sym-g">${t}</span>`,
   r: (t = "r") => `<span class="eq-sym eq-sym-r">${t}</span>`,
@@ -34,6 +36,35 @@ export function eqLines(...lines) {
 
 export function eqVar(kind, sym, name, unit) {
   return { kind, sym, name, unit };
+}
+
+/** Non-fundamental result: a lead paragraph plus annotated algebraic steps. */
+export function derive(lead, steps) {
+  return { lead, steps };
+}
+
+export function theoryDeriveMarkup(spec) {
+  if (!spec?.steps?.length) return "";
+  const steps = spec.steps
+    .map(
+      (item) => `
+                <li class="theory-derive-step">
+                  <p class="theory-derive-eq">${item.eq}</p>
+                  <p class="theory-derive-note">${item.note}</p>
+                </li>`,
+    )
+    .join("");
+  return `
+            <details class="theory-derive">
+              <summary>
+                <span class="theory-derive-summary">Show derivation</span>
+                <span class="theory-derive-hint">every step, same colors</span>
+              </summary>
+              <div class="theory-derive-body">
+                ${spec.lead ? `<p class="theory-derive-lead">${spec.lead}</p>` : ""}
+                <ol class="theory-derive-steps">${steps}</ol>
+              </div>
+            </details>`;
 }
 
 function eqVars(items) {
@@ -56,7 +87,7 @@ export function theoryVisual(id, caption) {
     </figure>`;
 }
 
-export function theoryCard({ title, eq, caption, anim, vars = [], extra = "" }) {
+export function theoryCard({ title, eq, caption, anim, vars = [], extra = "", derive: deriveSpec }) {
   const formula = eq ? `<div class="eq-display">${eq}</div>` : "";
   const side = formula || vars.length ? `<div class="theory-eq-side">${formula}${eqVars(vars)}</div>` : "";
   return `
@@ -66,6 +97,7 @@ export function theoryCard({ title, eq, caption, anim, vars = [], extra = "" }) 
               ${anim ? theoryVisual(anim, caption) : caption ? `<p>${caption}</p>` : "<div></div>"}
               ${side}
             </div>
+            ${theoryDeriveMarkup(deriveSpec)}
             ${extra}
           </section>`;
 }
@@ -146,6 +178,26 @@ export const THEORY_GRAPHS = {
     yMax: 20,
     yOfX: (t) => 12 - 5 * t,
     label: "x_A/B = 12 − 5t",
+  },
+  "xt-ground-frame": {
+    xLabel: "t (s)",
+    yLabel: "x (m)",
+    xMin: 0,
+    xMax: 8,
+    yMin: -10,
+    yMax: 24,
+    yOfX: (t) => -8 + 3.5 * t,
+    label: "x = −8 + 3.5t",
+  },
+  "xt-walkway-frame": {
+    xLabel: "t (s)",
+    yLabel: "x (m)",
+    xMin: 0,
+    xMax: 8,
+    yMin: -10,
+    yMax: 24,
+    yOfX: (t) => -8 + 1.5 * t,
+    label: "x = −8 + 1.5t",
   },
   "xcm-vs-mb": {
     xLabel: "m_B (kg)",
@@ -276,6 +328,26 @@ export const THEORY_GRAPHS = {
     yMax: 45,
     yOfX: (deg) => (400 / 9.8) * Math.sin((2 * deg * Math.PI) / 180),
     label: "R = v₀² sin(2θ)/g",
+  },
+  "ug-vs-h": {
+    xLabel: "h (m)",
+    yLabel: "Ug (J)",
+    xMin: 0,
+    xMax: 20,
+    yMin: -40,
+    yMax: 400,
+    yOfX: (h) => 2 * 9.8 * h,
+    label: "Ug = (2 kg)(9.8 m/s²) h",
+  },
+  "us-vs-x": {
+    xLabel: "x (m)",
+    yLabel: "Us (J)",
+    xMin: -1,
+    xMax: 1,
+    yMin: 0,
+    yMax: 220,
+    yOfX: (x) => 100 * x * x,
+    label: "Us = ½(200 N/m) x²",
   },
   "height-vs-theta": {
     xLabel: "θ (°)",
@@ -730,6 +802,75 @@ ANIMATIONS["xt-vt-at"] = (canvas, t) => {
   chip(ctx, w - 160, 8, `t = ${clock.toFixed(1)} s`, c.check, "#fff");
 };
 
+ANIMATIONS["galilean-walkway"] = (canvas, t) => {
+  const { ctx, w, h, c } = prep(canvas);
+  const y = h * 0.62;
+  ctx.fillStyle = "#94a3b8";
+  ctx.fillRect(0, y, w, 16);
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(0, y + 3, w, 10);
+  const clock = t % 5;
+  const vPW = 1.5;
+  const vWG = 2;
+  const x = 40 + (vPW + vWG) * clock * 28;
+  ctx.fillStyle = c.ok;
+  ctx.fillRect(x - 8, y - 28, 16, 26);
+  chip(ctx, 16, 12, "v_PW + v_WG", c.teal, "#083344");
+  chip(ctx, 16, 40, `v_PG = ${(vPW + vWG).toFixed(1)} m/s`, c.accent, "#141414");
+  ctx.strokeStyle = c.teal;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x, y - 36);
+  ctx.lineTo(x + 36, y - 36);
+  ctx.stroke();
+  ctx.strokeStyle = c.accent;
+  ctx.beginPath();
+  ctx.moveTo(x + 36, y - 50);
+  ctx.lineTo(x + 36 + 48, y - 50);
+  ctx.stroke();
+};
+
+ANIMATIONS["river-triangle"] = (canvas, t) => {
+  const { ctx, w, h, c } = prep(canvas);
+  const cx = w * 0.42;
+  const cy = h * 0.55;
+  const clock = 0.5 + 0.5 * Math.sin(t * 1.4);
+  const east = 70 * clock;
+  const south = 40 * clock;
+  ctx.strokeStyle = c.teal;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + east, cy);
+  ctx.stroke();
+  ctx.strokeStyle = c.accent;
+  ctx.beginPath();
+  ctx.moveTo(cx + east, cy);
+  ctx.lineTo(cx + east, cy + south);
+  ctx.stroke();
+  ctx.strokeStyle = c.check;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + east, cy + south);
+  ctx.stroke();
+  chip(ctx, 16, 12, "v_BW + v_WS = v_BS", c.check, "#fff");
+};
+
+ANIMATIONS["docking-rel"] = (canvas, t) => {
+  const { ctx, w, h, c } = prep(canvas);
+  const clock = t % 6;
+  const vSG = 2;
+  const vCG = 2.8;
+  const xS = 80 + vSG * clock * 18;
+  const xC = 20 + vCG * clock * 18;
+  ctx.fillStyle = "#e2e5e9";
+  ctx.fillRect(xS, h * 0.32, 36, 52);
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(xC, h * 0.42, 28, 18);
+  chip(ctx, 16, 12, `v_CS = ${(vCG - vSG).toFixed(1)} m/s`, c.check, "#fff");
+  chip(ctx, 16, 40, clock * (vCG - vSG) < 4 ? "SAFE CAPTURE" : "closing", c.ok, "#083344");
+};
+
 ANIMATIONS["relative-velocity"] = (canvas, t) => {
   const { ctx, w, h, c } = prep(canvas);
   const y = track(ctx, w, h, c);
@@ -1153,6 +1294,78 @@ ANIMATIONS["range-vs-angle"] = (canvas, t) => {
   chip(ctx, 16, 12, `θ = ${theta.toFixed(0)}°`, c.accent, "#141414");
   chip(ctx, 110, 12, `R peaks at 45°`, c.ok, "#141414");
   chip(ctx, 230, 12, `H = ${(H * 10).toFixed(1)}`, c.check, "#fff");
+};
+
+ANIMATIONS["ug-vs-h"] = (canvas, t) => {
+  const { ctx, w, h, c } = prep(canvas);
+  const mass = 1.2 + 2.8 * pingpong(t, 6);
+  const href = 2 * pingpong(t, 8);
+  const ox = 48;
+  const oy = h - 28;
+  const hMax = 10;
+  ctx.strokeStyle = c.line;
+  ctx.globalAlpha = 0.25;
+  ctx.beginPath();
+  ctx.moveTo(ox, 16);
+  ctx.lineTo(ox, oy);
+  ctx.lineTo(w - 20, oy);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.beginPath();
+  for (let i = 0; i <= 40; i += 1) {
+    const hh = (i / 40) * hMax;
+    const U = mass * 9.8 * (hh - href);
+    const px = ox + (hh / hMax) * (w - 80);
+    const py = oy - ((U + 40) / 140) * (h - 60);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.strokeStyle = c.accent;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  const hNow = 2 + 6 * pingpong(t, 4);
+  const U = mass * 9.8 * (hNow - href);
+  const px = ox + (hNow / hMax) * (w - 80);
+  const py = oy - ((U + 40) / 140) * (h - 60);
+  ball(ctx, px, py, 7, c.accent);
+  chip(ctx, 16, 12, `m = ${mass.toFixed(1)} kg`, c.ok, "#141414");
+  chip(ctx, 130, 12, `h₀ = ${href.toFixed(1)} m`, c.teal, "#141414");
+  chip(ctx, 250, 12, `Ug = ${U.toFixed(0)} J`, c.accent, "#141414");
+};
+
+ANIMATIONS["us-vs-x"] = (canvas, t) => {
+  const { ctx, w, h, c } = prep(canvas);
+  const k = 80 + 160 * pingpong(t, 7);
+  const ox = 48;
+  const oy = h - 28;
+  ctx.strokeStyle = c.line;
+  ctx.globalAlpha = 0.25;
+  ctx.beginPath();
+  ctx.moveTo(ox, 16);
+  ctx.lineTo(ox, oy);
+  ctx.lineTo(w - 20, oy);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.beginPath();
+  for (let i = 0; i <= 48; i += 1) {
+    const x = -1 + (2 * i) / 48;
+    const U = 0.5 * k * x * x;
+    const px = ox + ((x + 1) / 2) * (w - 80);
+    const py = oy - (U / 160) * (h - 60);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.strokeStyle = c.check;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  const xNow = Math.sin(t * 1.2);
+  const U = 0.5 * k * xNow * xNow;
+  const px = ox + ((xNow + 1) / 2) * (w - 80);
+  const py = oy - (U / 160) * (h - 60);
+  ball(ctx, px, py, 7, c.check);
+  chip(ctx, 16, 12, `k = ${k.toFixed(0)} N/m`, c.ok, "#141414");
+  chip(ctx, 150, 12, `x = ${xNow.toFixed(2)} m`, c.teal, "#141414");
+  chip(ctx, 270, 12, `Us = ${U.toFixed(1)} J`, c.check, "#141414");
 };
 
 export const ANIMATION_IDS = Object.keys(ANIMATIONS);

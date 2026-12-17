@@ -36,7 +36,16 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
-export function bindTutorial(root, { simulationId, bus } = {}) {
+const GUIDED_TYPES = new Set(["guidedLab", "guidedLabClassic", "guidedLabStory"]);
+
+export function guidedLabTypeFor(pack, context) {
+  const mode = typeof context === "function" ? context() : context;
+  if (mode === "classic" && pack?.guidedLabClassic) return "guidedLabClassic";
+  if (mode === "story" && pack?.guidedLabStory) return "guidedLabStory";
+  return "guidedLab";
+}
+
+export function bindTutorial(root, { simulationId, bus, guidedLabContext } = {}) {
   const pack = getTutorials(simulationId);
   if (!pack) return () => {};
 
@@ -218,7 +227,7 @@ export function bindTutorial(root, { simulationId, bus } = {}) {
       .map((jump) => `<button type="button" class="chip" data-jump-id="${jump.sectionId}">${escapeHtml(jump.label)}</button>`)
       .join("");
     root.querySelector("#btn-howto")?.setAttribute("aria-expanded", String(type === "howToUseLab"));
-    root.querySelector("#btn-guided")?.setAttribute("aria-expanded", String(type === "guidedLab"));
+    root.querySelector("#btn-guided")?.setAttribute("aria-expanded", String(GUIDED_TYPES.has(type)));
     decorateActionButtons(host);
     requestAnimationFrame(place);
     persist();
@@ -272,8 +281,9 @@ export function bindTutorial(root, { simulationId, bus } = {}) {
     else open("howToUseLab");
   });
   root.querySelector("#btn-guided")?.addEventListener("click", () => {
-    if (type === "guidedLab" && !host.hidden) close();
-    else open("guidedLab");
+    const key = guidedLabTypeFor(pack, guidedLabContext);
+    if (type === key && !host.hidden) close();
+    else open(key);
   });
   host.querySelector("#tutorial-close").addEventListener("click", close);
   host.querySelector("#tutorial-prev").addEventListener("click", () => go(index - 1));

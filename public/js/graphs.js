@@ -260,7 +260,25 @@ export function renderXYScatter(canvas, points, options = {}) {
   }
 }
 
-export function renderTimeSeries(canvas, history, { yKey, color, xLabel, yLabel, duration, now, fillToZero = false, series }) {
+export function renderTimeSeries(canvas, history, {
+  yKey,
+  color,
+  xLabel,
+  yLabel,
+  duration,
+  now,
+  fillToZero = false,
+  fillSigned = false,
+  series,
+  extraHistory,
+  extraColor,
+  extraLabel,
+  extraYKey,
+  tangent,
+  secant,
+  interval,
+  hideTools = false,
+}) {
   const surface = setup(canvas);
   if (!surface) return null;
   const { ctx, cssW, cssH, pad } = surface;
@@ -268,10 +286,27 @@ export function renderTimeSeries(canvas, history, { yKey, color, xLabel, yLabel,
     ...line,
     color: seriesColor({ color: line.color || color, yKey: line.yKey || yKey, yLabel, label: line.label }),
   }));
+  if (extraHistory?.length) {
+    lines.push({
+      yKey: extraYKey || yKey,
+      color: extraColor || "#2563eb",
+      label: extraLabel || "B",
+      history: extraHistory,
+    });
+  }
   const fallbackKey = lines[0].yKey || yKey;
   const points = history?.length ? history : [{ time: 0, [fallbackKey]: 0 }];
-  const tMax = Math.max(duration || 1, ...points.map((p) => p.time), now || 0, 1e-6);
-  const ys = points.flatMap((p) => lines.map((line) => p[line.yKey]));
+  const tMax = Math.max(
+    duration || 1,
+    ...points.map((p) => p.time),
+    ...(extraHistory || []).map((p) => p.time),
+    now || 0,
+    1e-6,
+  );
+  const ys = [
+    ...points.flatMap((p) => lines.filter((line) => !line.history).map((line) => p[line.yKey])),
+    ...(extraHistory || []).map((p) => p[extraYKey || yKey]),
+  ];
   let yLo = Math.min(0, ...ys);
   let yHi = Math.max(0, ...ys);
   if (yLo === yHi) {
@@ -295,21 +330,57 @@ export function renderTimeSeries(canvas, history, { yKey, color, xLabel, yLabel,
     ctx.stroke();
   }
 
-  if (fillToZero && points.length) {
+  const tI = interval ? Math.min(interval.t1, interval.t2) : 0;
+  const tF = interval ? Math.max(interval.t1, interval.t2) : 0;
+  if ((fillToZero || fillSigned) && points.length) {
+    if (fillSigned) {
+      for (let i = 1; i < points.length; i += 1) {
+        const a = points[i - 1];
+        const b = points[i];
+        if (interval && (b.time < tI || a.time > tF)) continue;
+        const yA = a[fallbackKey];
+        const yB = b[fallbackKey];
+        ctx.beginPath();
+        ctx.moveTo(xOfT(a.time), yOfV(0));
+        ctx.lineTo(xOfT(a.time), yOfV(yA));
+        ctx.lineTo(xOfT(b.time), yOfV(yB));
+        ctx.lineTo(xOfT(b.time), yOfV(0));
+        ctx.closePath();
+        const mid = (yA + yB) / 2;
+        ctx.fillStyle = mid >= 0 ? "rgba(13, 148, 136, 0.28)" : "rgba(225, 29, 72, 0.28)";
+        ctx.fill();
+      }
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(xOfT(points[0].time), yOfV(0));
+      points.forEach((p) => ctx.lineTo(xOfT(p.time), yOfV(p[fallbackKey])));
+      ctx.lineTo(xOfT(points[points.length - 1].time), yOfV(0));
+      ctx.closePath();
+      ctx.fillStyle = withAlpha(lines[0].color || plotPalette().v, 0.18);
+      ctx.fill();
+    }
+  }
+
+  if (interval && tF - tI > 1e-6) {
+    ctx.fillStyle = "rgba(15, 23, 42, 0.06)";
+    ctx.fillRect(xOfT(tI), box.top, xOfT(tF) - xOfT(tI), box.bottom - box.top);
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.35)";
+    ctx.setLineDash([3, 3]);
     ctx.beginPath();
-    ctx.moveTo(xOfT(points[0].time), yOfV(0));
-    points.forEach((p) => ctx.lineTo(xOfT(p.time), yOfV(p[fallbackKey])));
-    ctx.lineTo(xOfT(points[points.length - 1].time), yOfV(0));
-    ctx.closePath();
-    ctx.fillStyle = withAlpha(lines[0].color || plotPalette().v, 0.18);
-    ctx.fill();
+    ctx.moveTo(xOfT(tI), box.top);
+    ctx.lineTo(xOfT(tI), box.bottom);
+    ctx.moveTo(xOfT(tF), box.top);
+    ctx.lineTo(xOfT(tF), box.bottom);
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
 
   for (const line of lines) {
+    const src = line.history || points;
     ctx.strokeStyle = line.color;
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    points.forEach((p, i) => {
+    src.forEach((p, i) => {
       const x = xOfT(p.time);
       const y = yOfV(p[line.yKey]);
       if (i === 0) ctx.moveTo(x, y);
@@ -341,12 +412,62 @@ export function renderTimeSeries(canvas, history, { yKey, color, xLabel, yLabel,
 
   const current = points.reduce((best, p) => (Math.abs(p.time - tNow) < Math.abs(best.time - tNow) ? p : best), points[0]);
   for (const line of lines) {
+    const src = line.history || points;
+    const here = src.reduce((best, p) => (Math.abs(p.time - tNow) < Math.abs(best.time - tNow) ? p : best), src[0]);
     ctx.fillStyle = line.color || nowColor();
     ctx.beginPath();
-    ctx.arc(xNow, yOfV(current[line.yKey]), 4.4, 0, Math.PI * 2);
+    ctx.arc(xOfT(here.time), yOfV(here[line.yKey]), 4.4, 0, Math.PI * 2);
     ctx.fill();
   }
-  return { tMax, box };
+
+  if (!hideTools && tangent && Number.isFinite(tangent.slope) && Number.isFinite(tangent.y)) {
+    const t0 = Number.isFinite(tangent.t) ? tangent.t : tNow;
+    const y0 = tangent.y;
+    const m = tangent.slope;
+    const span = Math.max(0.8, tMax * 0.12);
+    const tA = Math.max(0, t0 - span);
+    const tB = Math.min(tMax, t0 + span);
+    ctx.strokeStyle = tangent.color || "#dc2626";
+    ctx.setLineDash([5, 4]);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(xOfT(tA), yOfV(y0 + m * (tA - t0)));
+    ctx.lineTo(xOfT(tB), yOfV(y0 + m * (tB - t0)));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const run = Math.min(1.1, tMax * 0.12);
+    const rise = m * run;
+    ctx.strokeStyle = tangent.color || "#dc2626";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(xOfT(t0), yOfV(y0));
+    ctx.lineTo(xOfT(t0 + run), yOfV(y0));
+    ctx.lineTo(xOfT(t0 + run), yOfV(y0 + rise));
+    ctx.stroke();
+    ctx.font = "700 10px Figtree, sans-serif";
+    ctx.fillStyle = tangent.color || "#dc2626";
+    ctx.textAlign = "left";
+    ctx.fillText(tangent.label || `slope = ${m.toFixed(2)}`, xOfT(t0) + 6, yOfV(y0) - 8);
+  }
+
+  if (!hideTools && secant && Number.isFinite(secant.t1) && Number.isFinite(secant.t2)) {
+    const a = points.reduce((best, p) => (Math.abs(p.time - secant.t1) < Math.abs(best.time - secant.t1) ? p : best), points[0]);
+    const b = points.reduce((best, p) => (Math.abs(p.time - secant.t2) < Math.abs(best.time - secant.t2) ? p : best), points[0]);
+    ctx.strokeStyle = secant.color || "#7c3aed";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(xOfT(a.time), yOfV(a[fallbackKey]));
+    ctx.lineTo(xOfT(b.time), yOfV(b[fallbackKey]));
+    ctx.stroke();
+    if (secant.label) {
+      ctx.font = "700 10px Figtree, sans-serif";
+      ctx.fillStyle = secant.color || "#7c3aed";
+      ctx.textAlign = "center";
+      ctx.fillText(secant.label, (xOfT(a.time) + xOfT(b.time)) / 2, (yOfV(a[fallbackKey]) + yOfV(b[fallbackKey])) / 2 - 8);
+    }
+  }
+
+  return { tMax, box, xOfT, yOfV };
 }
 
 export function timeAtPointer(canvas, event, duration) {

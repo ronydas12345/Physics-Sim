@@ -1,4 +1,6 @@
 import { CAMERA, cameraRange } from "/lib/camera.js";
+import { planetSurfaceKind } from "/lib/planets.js";
+import { drawPlanetFloor } from "./planet-surface.js";
 import { themeCanvas } from "./platform/theme.js";
 
 export const COLORS = {
@@ -42,7 +44,12 @@ export function createView(canvas, v0, g, extras = {}) {
   if (canvas.width !== nextW) canvas.width = nextW;
   if (canvas.height !== nextH) canvas.height = nextH;
 
-  const pad = { l: 58, r: 28, t: 52, b: 62 };
+  const pad = {
+    l: extras.padL ?? 58,
+    r: extras.padR ?? 28,
+    t: extras.padT ?? 52,
+    b: extras.padB ?? 62,
+  };
   const plotW = cssW - pad.l - pad.r;
   const plotH = cssH - pad.t - pad.b;
   const maxR = Math.max((v0 * v0) / Math.max(g, 0.01), extras.targetRange || 0, extras.x || 0, 8);
@@ -156,6 +163,7 @@ function drawSkyAndGround(ctx, view, scene) {
   ctx.fillRect(0, originY, cssW, 6);
   ctx.fillStyle = scene.soil;
   ctx.fillRect(0, cssH - 18, cssW, 18);
+  drawPlanetFloor(ctx, view, scene, planetSurfaceKind(scene.id));
 
   ctx.fillStyle = "rgba(255,255,255,0.18)";
   for (let x = pad.l; x < cssW; x += 18) {

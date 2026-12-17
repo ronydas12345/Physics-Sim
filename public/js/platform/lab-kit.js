@@ -137,6 +137,7 @@ function actionOf(el) {
   if (id === "btn-play") return "play";
   if (id === "btn-pause") return "pause";
   if (id === "btn-step") return "step";
+  if (id === "btn-step-back") return "prev";
   if (id === "btn-launch") return "launch";
   if (id === "btn-reset" || id === "btn-reset-run") return "reset";
   if (id === "btn-record") return "record";
@@ -208,7 +209,7 @@ export function labIconToolbar() {
   `;
 }
 
-export function labTablist() {
+export function labTablist({ story = false } = {}) {
   return `
     <nav class="tabs" role="tablist" aria-label="Lab sections">
       <button type="button" class="tab active" id="tab-btn-lab" role="tab" aria-selected="true" aria-controls="panel-lab">
@@ -217,6 +218,13 @@ export function labTablist() {
       <button type="button" class="tab" id="tab-btn-theory" role="tab" aria-selected="false" aria-controls="panel-theory">
         Theory
       </button>
+      ${
+        story
+          ? `<button type="button" class="tab" id="tab-btn-story" role="tab" aria-selected="false" aria-controls="panel-story">
+        Story
+      </button>`
+          : ""
+      }
     </nav>
   `;
 }
@@ -304,29 +312,39 @@ export function trialSection({ rangeTitle, heightTitle, rangeCaption, heightCapt
 export function bindLabTabs(root, onChange) {
   const tabLab = root.querySelector("#tab-btn-lab");
   const tabTheory = root.querySelector("#tab-btn-theory");
+  const tabStory = root.querySelector("#tab-btn-story");
   const panelLab = root.querySelector("#panel-lab");
   const panelTheory = root.querySelector("#panel-theory");
+  const panelStory = root.querySelector("#panel-story");
   const openTheory = root.querySelector("#open-theory");
+  const visualHost = root.querySelector("#visual-mode-host");
   bindTheoryVisuals(root);
 
   function showTab(name) {
     const lab = name === "lab";
+    const theory = name === "theory";
+    const story = name === "story";
     panelLab.hidden = !lab;
-    panelTheory.hidden = lab;
+    panelTheory.hidden = !theory;
+    if (panelStory) panelStory.hidden = !story;
     tabLab.classList.toggle("active", lab);
-    tabTheory.classList.toggle("active", !lab);
+    tabTheory.classList.toggle("active", theory);
+    tabStory?.classList.toggle("active", story);
     tabLab.setAttribute("aria-selected", String(lab));
-    tabTheory.setAttribute("aria-selected", String(!lab));
+    tabTheory.setAttribute("aria-selected", String(theory));
+    tabStory?.setAttribute("aria-selected", String(story));
+    if (visualHost) visualHost.hidden = !lab;
     onChange?.(name);
   }
 
   tabLab.addEventListener("click", () => showTab("lab"));
   tabTheory.addEventListener("click", () => showTab("theory"));
+  tabStory?.addEventListener("click", () => showTab("story"));
   openTheory?.addEventListener("click", () => showTab("theory"));
   return showTab;
 }
 
-export function bindChallenge(root, { generate, apply, describeCard, describeFeedback }) {
+export function bindChallenge(root, { generate, apply, describeCard, describeFeedback, onGrade, onQuestion } = {}) {
   const toggle = root.querySelector("#challenge-toggle");
   const body = root.querySelector("#challenge-body");
   const reveal = root.querySelector("#btn-reveal");
@@ -345,6 +363,7 @@ export function bindChallenge(root, { generate, apply, describeCard, describeFee
     state.revealed = false;
     state.last = null;
     apply?.(spec);
+    onQuestion?.(spec);
     describeCard(root, spec);
     describeFeedback(root, state);
   }
@@ -374,8 +393,10 @@ export function bindChallenge(root, { generate, apply, describeCard, describeFee
     setActive,
     markAttempt(result) {
       if (!state.active || !state.spec) return;
+      const first = !state.attempted;
       state.attempted = true;
       state.last = result;
+      if (first) onGrade?.(Boolean(result?.ok), result, state.spec);
       describeFeedback(root, state);
     },
   };
