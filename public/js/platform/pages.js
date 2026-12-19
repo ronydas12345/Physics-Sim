@@ -257,7 +257,9 @@ export function aboutPage() {
         </p>
         <p>
           Header <strong>Reset</strong> and the playback-bar Reset both return the system to its initial condition.
-          Recorded trials stay until you press Clear Trials. <strong>Fullscreen</strong> expands the page.
+          Recorded trials stay until you press Clear Trials. <strong>Fullscreen</strong> expands the animation.
+          Playback speed, mass, height, and g live under <strong>Advanced controls</strong>. An eye icon on the
+          animation reveals the scene information cards.
           <strong>Download</strong> exports the trial table as text, CSV, or Excel once you have recorded runs.
         </p>
         <h2>Camera</h2>
@@ -1544,6 +1546,7 @@ export function sim21Page() {
       </header>
 
       ${labTablist()}
+      <div id="visual-mode-host"></div>
 
       <div id="panel-lab" role="tabpanel" aria-labelledby="tab-btn-lab">
         <div class="workspace">

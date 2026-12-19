@@ -10,6 +10,7 @@ import {
   formatDistance,
   formatSignedMeters,
 } from "../../../lib/vectors1d.js";
+import { isSceneHudOpen } from "../platform/scene-hud.js";
 import { AXIS_MAX, AXIS_MIN, pathLegs } from "./math.js";
 
 export const INK = "#243044";
@@ -376,6 +377,7 @@ export function drawOriginMark(ctx, view, floorY) {
 }
 
 export function drawHud(ctx, view, state, extraLines = []) {
+  if (!isSceneHudOpen()) return;
   const x = displayedPosition(state);
   const dx = displacement(state);
   const lines = [

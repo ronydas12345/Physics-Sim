@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>1.5 visual verify</title>
+    <style>
+      body { margin: 0; background: #1b2430; color: #f4efe6; font: 14px Figtree, sans-serif; }
+      h2 { margin: 8px 12px 4px; font-size: 14px; }
+      canvas { display: block; width: 920px; height: 320px; background: #000; margin: 0 12px 16px; }
+      canvas.tall { height: 400px; }
+    </style>
+  </head>
+  <body>
+    <h2>Hallway Earth</h2>
+    <canvas id="he" class="tall" width="920" height="400"></canvas>
+    <h2>Hallway Moon</h2>
+    <canvas id="hm" class="tall" width="920" height="400"></canvas>
+    <h2>Robot Earth</h2>
+    <canvas id="re" class="tall" width="920" height="400"></canvas>
+    <h2>Robot Mars</h2>
+    <canvas id="rm" class="tall" width="920" height="400"></canvas>
+    <h2>Drone Earth</h2>
+    <canvas id="de" width="920" height="320"></canvas>
+    <h2>Drone Moon</h2>
+    <canvas id="dm" width="920" height="320"></canvas>
+    <h2>Drone Jupiter</h2>
+    <canvas id="dj" width="920" height="320"></canvas>
+    <h2>Missile Earth turretRaise 0 (barrel down)</h2>
+    <canvas id="m0" width="920" height="320"></canvas>
+    <h2>Missile Earth turretRaise 1 (barrel up)</h2>
+    <canvas id="m1" width="920" height="320"></canvas>
+    <h2>Missile Moon after teleport</h2>
+    <canvas id="mm" width="920" height="320"></canvas>
+    <script type="module">
+      import { createLaunchState } from "/lib/projectile.js";
+      import { sceneForGravity } from "/lib/planets.js";
+      import { createState, setDisplayedPosition } from "/lib/vectors1d.js";
+      import { createDroneScene } from "/js/scenarios/drone.js";
+      import { createMissileScene } from "/js/scenarios/missile.js";
+      import { PREP_S } from "/js/scenarios/missile-machine.js";
+      import { createHallwayScene } from "/js/scenarios-1d/hallway.js";
+      import { createRobotScene } from "/js/scenarios-1d/robot.js";
+      import { createMotion } from "/js/scenarios-1d/math.js";
+      import { createScenarioView } from "/js/scenarios-1d/motion.js";
+
+      function frame(planetId, extra = {}) {
+        const scene = sceneForGravity({ planetId, backgroundsOn: true });
+        const pending = extra.pending ?? { v0: 22, angleDeg: 42, g: scene.g ?? 9.8 };
+        return {
+          pending,
+          sim: extra.sim ?? createLaunchState(pending),
+          scene,
+          planetId,
+          challenge: extra.challenge ?? { active: false, spec: null },
+          predicted: [],
+          ghost: [],
+          showVelocity: false,
+          showForces: false,
+          showAccel: false,
+        };
+      }
+
+      function paint1d(canvas, scene, planetId, x) {
+        const state = createState();
+        setDisplayedPosition(state, x);
+        const motion = createMotion(x);
+        const view = createScenarioView(canvas, x, { mode: "origin" });
+        const ctx = canvas.getContext("2d");
+        ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+        scene.draw(ctx, view, {
+          state,
+          motion,
+          showVectors: true,
+          challenge: { active: false },
+          planetId,
+          now: new Date(2026, 11, 13, 10, 15, 0),
+        });
+      }
+      paint1d(document.getElementById("he"), createHallwayScene(), "earth", 0);
+      paint1d(document.getElementById("hm"), createHallwayScene(), "moon", 4);
+      paint1d(document.getElementById("re"), createRobotScene(), "earth", 0);
+      paint1d(document.getElementById("rm"), createRobotScene(), "mars", 3);
+
+      const drone = createDroneScene();
+      drone.render(document.getElementById("de"), frame("earth"));
+      drone.render(document.getElementById("dm"), frame("moon"));
+      drone.render(document.getElementById("dj"), frame("jupiter"));
+
+      const missileDown = createMissileScene();
+      missileDown.render(document.getElementById("m0"), frame("earth"));
+      missileDown.phase && null;
+      const m0 = createMissileScene();
+      m0.cueLaunch({ onRelease() {} });
+      m0.tick(0.05, frame("earth"));
+      const fEarth = frame("earth");
+      m0.render(document.getElementById("m0"), fEarth);
+
+      const m1 = createMissileScene();
+      m1.cueLaunch({ onRelease() {} });
+      m1.skipToPhysics();
+      m1.render(document.getElementById("m1"), frame("earth"));
+
+      const mm = createMissileScene();
+      const fMoon = frame("moon", { pending: { v0: 22, angleDeg: 42, g: 1.6 } });
+      mm.cueLaunch({ onRelease() {} });
+      for (let i = 0; i < 24; i += 1) mm.tick(0.05, fMoon);
+      mm.tick(PREP_S, fMoon);
+      mm.render(document.getElementById("mm"), fMoon);
+
+      document.title = "1.5 visual verify ready";
+    </script>
+  </body>
+</html>

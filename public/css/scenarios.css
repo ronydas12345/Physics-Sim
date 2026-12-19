@@ -175,6 +175,10 @@
   touch-action: none;
 }
 
+.system-stage.scenario-stage #axis-canvas {
+  height: 440px;
+}
+
 .observer-frame-bar {
   flex-wrap: wrap;
 }

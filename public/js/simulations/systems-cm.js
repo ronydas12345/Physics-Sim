@@ -25,6 +25,7 @@ import {
   bindChallenge,
   bindDownload,
   bindFullscreen,
+  bindSceneHudRedraw,
   bindIdentityToggle,
   bindLabTabs,
   bindResetButtons,
@@ -34,6 +35,16 @@ import {
 import { bindTutorial } from "../platform/tutorial.js";
 import { themeCanvas } from "../platform/theme.js";
 import { CAMERA, cameraRange } from "/lib/camera.js";
+import { createCmView } from "../scenarios-cm/draw.js";
+import { createRailScene } from "../scenarios-cm/rail.js";
+import { createTelemetryScene } from "../scenarios-cm/telemetry.js";
+import { createTransitScene } from "../scenarios-cm/transit.js";
+import {
+  bindVisualModeBar,
+  loadVisualPrefs,
+  saveVisualPrefs,
+  visualModeMarkup,
+} from "../scenarios-cm/visual-mode.js";
 
 const COLOR_A = "#c45c26";
 const COLOR_B = "#1c6b73";
@@ -304,6 +315,27 @@ function renderDiagram(canvas, state, cameraOpts) {
 export function mountSystemsCM(root) {
   const canvas = root.querySelector("#axis-canvas");
   const diagram = root.querySelector("#diagram-canvas");
+  const stage = root.querySelector(".system-stage") || root.querySelector(".track-stage");
+  const visualHost = root.querySelector("#visual-mode-host");
+  const visualPrefs = loadVisualPrefs();
+  try {
+    const qs = new URLSearchParams(window.location.search);
+    const qScene = qs.get("scenario");
+    if (qScene === "rail" || qScene === "transit" || qScene === "telemetry") {
+      visualPrefs.mode = "scenario";
+      visualPrefs.scenario = qScene;
+      saveVisualPrefs(visualPrefs);
+    }
+    if (qs.get("mode") === "classic") visualPrefs.mode = "classic";
+  } catch {
+    /* ignore */
+  }
+  if (visualHost) visualHost.innerHTML = visualModeMarkup(visualPrefs);
+  const scenes = {
+    rail: createRailScene(),
+    transit: createTransitScene(),
+    telemetry: createTelemetryScene(),
+  };
   const graphXt = root.querySelector("#graph-xt");
   const graphVt = root.querySelector("#graph-vt");
   const graphRange = root.querySelector("#graph-range");
@@ -333,6 +365,31 @@ export function mountSystemsCM(root) {
   let dragging = null;
   let graphs = { x: true, v: true };
   let identityOn = () => false;
+
+  function illustrated() {
+    return visualPrefs.mode === "scenario";
+  }
+
+  function scenarioId() {
+    return visualPrefs.scenario === "transit" || visualPrefs.scenario === "telemetry"
+      ? visualPrefs.scenario
+      : "rail";
+  }
+
+  function activeScene() {
+    return scenes[scenarioId()] || scenes.rail;
+  }
+
+  function syncStage() {
+    const on = illustrated() && activeTab === "lab";
+    stage?.classList.toggle("scenario-stage", on);
+    canvas?.setAttribute(
+      "aria-label",
+      on
+        ? `${activeScene().id} systems and center of mass`
+        : "Objects A and B with a center-of-mass marker on a one-dimensional axis",
+    );
+  }
 
   const trials = createTrialBook({
     columns: 10,
@@ -580,8 +637,24 @@ export function mountSystemsCM(root) {
       followSpan: 28,
       followEdge: AXIS_PAD,
     });
-    view = renderTrack(canvas, state, cameraOpts);
-    lastCameraRange = { lo: view.min, hi: view.max };
+    const live = liveObjects(state);
+    const snapNow = snapshot(state);
+    if (illustrated()) {
+      view = createCmView(canvas, live, snapNow.xCM, cameraOpts);
+      lastCameraRange = { lo: view.min, hi: view.max };
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+      ctx.clearRect(0, 0, view.cssW, view.cssH);
+      activeScene().draw(ctx, view, {
+        state,
+        live,
+        snap: snapNow,
+        samples: motionDiagramSamples(state, DIAGRAM_DT),
+      });
+    } else {
+      view = renderTrack(canvas, state, cameraOpts);
+      lastCameraRange = { lo: view.min, hi: view.max };
+    }
     renderDiagram(diagram, state, cameraOpts);
     const snap = snapshot(state);
     const sysLabel = SYSTEMS.find((s) => s.id === state.system)?.label ?? "A + B";
@@ -731,6 +804,7 @@ export function mountSystemsCM(root) {
     },
   });
   const unbindFullscreen = bindFullscreen(root.querySelector("#btn-fullscreen"));
+  const unbindHud = bindSceneHudRedraw(paint);
   const unbindTutorial = bindTutorial(root, { simulationId: "2-1" });
 
   const onKey = (event) => {
@@ -742,8 +816,17 @@ export function mountSystemsCM(root) {
     }
   };
 
+  function applyVisualMode() {
+    syncStage();
+    paint();
+  }
+
+  bindVisualModeBar(root, { prefs: visualPrefs, onChange: applyVisualMode });
+  syncStage();
+
   bindLabTabs(root, (name) => {
     activeTab = name;
+    syncStage();
     requestAnimationFrame(() => {
       paint();
       drawCharts();

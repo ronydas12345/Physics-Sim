@@ -803,6 +803,7 @@ h2 {
 }
 
 .stage {
+  position: relative;
   background: var(--stage-bg);
   border-radius: 18px;
   overflow: hidden;
@@ -1173,12 +1174,16 @@ input[type="range"] {
   display: grid;
   gap: 6px;
   margin: 10px 0 0;
+  min-width: 0;
 }
 
 .metrics > div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
   border-bottom: 1px dashed var(--line);
   padding-bottom: 4px;
 }
@@ -1186,6 +1191,9 @@ input[type="range"] {
 .metrics dt {
   color: var(--ink-soft);
   font-size: 0.86rem;
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .metrics dd {
@@ -1193,6 +1201,13 @@ input[type="range"] {
   font-family: var(--mono);
   font-size: 0.86rem;
   font-weight: 500;
+  flex: 1 1 7rem;
+  min-width: 0;
+  max-width: 100%;
+  text-align: right;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font-variant-numeric: tabular-nums;
 }
 
 .subhead {

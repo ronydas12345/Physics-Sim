@@ -4,6 +4,7 @@
  */
 
 import { formatSigned, formatUnsigned } from "../../../lib/relative-motion.js";
+import { isSceneHudOpen } from "../platform/scene-hud.js";
 import { OVERSCAN_PX, fillBleed } from "../scenarios/layers.js";
 
 export const INK = "#0f172a";
@@ -167,6 +168,7 @@ export function drawUnmirroredLabel(ctx, x, y, text, { fill = "#f8fafc", font = 
 }
 
 export function drawTelemetryCard(ctx, title, lines) {
+  if (!isSceneHudOpen()) return;
   const { x, y, w } = TELEMETRY;
   const headerHeight = 26;
   const lineHeight = 16;

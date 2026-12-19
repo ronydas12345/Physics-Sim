@@ -1010,7 +1010,7 @@ html.is-fullscreen #page-root,
 }
 
 .metrics-wide {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
 }
 
 .graph-toggles {
@@ -1096,6 +1096,7 @@ html.is-fullscreen #page-root,
 }
 
 .sim-shell .stage {
+  position: relative;
   display: flex;
   flex-direction: column;
   grid-column: 1;
@@ -1106,6 +1107,112 @@ html.is-fullscreen #page-root,
   overflow: hidden;
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+}
+
+.stage-tools {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 6;
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.stage-tools .icon-btn {
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--raised) 88%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16);
+}
+
+.stage-tools .icon-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  border-color: var(--ink);
+}
+
+.control-panel {
+  margin: 4px 0 0;
+  border: var(--control-border-width, 1px) solid var(--well-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--well-btn) 55%, transparent);
+}
+
+.control-panel > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--well-ink);
+}
+
+.control-panel > summary::-webkit-details-marker {
+  display: none;
+}
+
+.control-panel > summary::after {
+  content: "";
+  width: 0.42rem;
+  height: 0.42rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  flex: none;
+  transition: transform 0.18s ease;
+}
+
+.control-panel[open] > summary::after {
+  transform: rotate(225deg);
+}
+
+.control-panel-body {
+  padding: 0 12px 12px;
+  display: grid;
+  gap: 10px;
+}
+
+.stage:fullscreen,
+.stage:-webkit-full-screen,
+.stage.is-fullscreen {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  min-height: 0;
+  border-radius: 0;
+  background: var(--well-bg);
+  box-shadow: none;
+}
+
+.stage:fullscreen > canvas,
+.stage:-webkit-full-screen > canvas,
+.stage.is-fullscreen > canvas {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+}
+
+.stage:fullscreen .track-controls,
+.stage:-webkit-full-screen .track-controls,
+.stage.is-fullscreen .track-controls {
+  display: none;
+}
+
+.stage:fullscreen .transport,
+.stage:-webkit-full-screen .transport,
+.stage.is-fullscreen .transport {
+  flex: none;
 }
 
 .sim-shell .stage > canvas {
@@ -1129,10 +1236,17 @@ html.is-fullscreen #page-root,
 .sim-shell .rail {
   grid-column: 2;
   grid-row: 1;
+  min-width: 0;
+}
+
+.sim-shell .rail .card,
+.sim-shell .rail .values-card {
+  min-width: 0;
+  overflow: hidden;
 }
 
 .sim-shell .rail .metrics-wide {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
 }
 
 .sim-shell .track-controls {
@@ -1227,7 +1341,8 @@ html.is-fullscreen #page-root,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .faq-item summary::after {
+  .faq-item summary::after,
+  .control-panel > summary::after {
     transition: none;
   }
 }
@@ -1330,6 +1445,7 @@ html.is-fullscreen #page-root,
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
+  min-width: 0;
   border: 2px solid #171717;
   border-radius: 14px;
   padding: 10px 12px;
@@ -1359,11 +1475,23 @@ html.is-fullscreen #page-root,
   font-size: 0.68rem;
   font-weight: 700;
   color: #5a554c;
+  overflow-wrap: anywhere;
+}
+
+[data-theme^="arcade"] .rail .metrics dd {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 [data-theme^="arcade"] .sim-shell .rail .metrics dd,
 [data-theme^="arcade"] .rail .metrics > div:nth-child(4n + 1) dd {
   color: #0e7490;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 [data-theme^="arcade"] .rail .metrics > div:nth-child(4n + 2) dd {

@@ -5,6 +5,7 @@
 
 import { CAMERA, cameraRange } from "../../../lib/camera.js";
 import { formatSigned, formatUnsigned, signedForDisplay } from "../../../lib/kinematics1d.js";
+import { isSceneHudOpen } from "../platform/scene-hud.js";
 import { OVERSCAN_PX, fillBleed } from "../scenarios/layers.js";
 import { drawEarthFromMoon } from "../scenarios/lunar-earth.js";
 
@@ -413,6 +414,7 @@ export function drawMotionVectors(ctx, view, state, objectY, {
 }
 
 export function drawVectorLegend(ctx, view) {
+  if (!isSceneHudOpen()) return;
   const x = view.cssW - 168;
   const y = 10;
   ctx.save();
@@ -441,6 +443,7 @@ export function drawVectorLegend(ctx, view) {
 }
 
 export function drawTelemetry(ctx, title, lines) {
+  if (!isSceneHudOpen()) return;
   const w = 228;
   const h = 18 + lines.length * 16;
   ctx.save();

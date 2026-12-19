@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import test from "node:test";
+import {
+  PERSONIFIED_SCENARIOS,
+  VISUAL_MODE_KEY,
+  loadVisualPrefs,
+  saveVisualPrefs,
+  visualModeMarkup,
+} from "./visual-mode.js";
+
+function memoryStore(seed = {}) {
+  const data = { ...seed };
+  return {
+    getItem(key) {
+      return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : null;
+    },
+    setItem(key, value) {
+      data[key] = String(value);
+    },
+  };
+}
+
+test("default visual mode is scenario Lab Rail", () => {
+  const prefs = loadVisualPrefs(memoryStore());
+  assert.equal(prefs.mode, "scenario");
+  assert.equal(prefs.scenario, "rail");
+});
+
+test("ready reskins are Lab Rail, Transit Line, and Dark Telemetry", () => {
+  const ids = PERSONIFIED_SCENARIOS.map((item) => item.id);
+  assert.deepEqual(ids, ["rail", "transit", "telemetry"]);
+  assert.equal(PERSONIFIED_SCENARIOS.every((item) => item.ready), true);
+});
+
+test("2.1 visual prefs use a dedicated storage key", () => {
+  assert.equal(VISUAL_MODE_KEY, "ap1-visual-mode:2-1");
+  const store = memoryStore();
+  saveVisualPrefs({ mode: "classic", scenario: "transit", muted: true, volume: 0.2 }, store);
+  const prefs = loadVisualPrefs(store);
+  assert.equal(prefs.mode, "classic");
+  assert.equal(prefs.scenario, "transit");
+  assert.equal(prefs.muted, true);
+});
+
+test("story mode is not a 2.1 visual option", () => {
+  const store = memoryStore();
+  saveVisualPrefs({ mode: "story", scenario: "rail", muted: false, volume: 0.5 }, store);
+  const prefs = loadVisualPrefs(store);
+  assert.equal(prefs.mode, "scenario");
+  const html = visualModeMarkup();
+  assert.match(html, /data-visual-mode="scenario"/);
+  assert.match(html, />Classic</);
+  assert.equal(html.includes("data-visual-mode=\"story\""), false);
+  assert.match(html, /Lab Rail/);
+  assert.match(html, /Transit Line/);
+  assert.match(html, /Dark Telemetry/);
+});
+
+test("2.1 page hosts the visual-mode bar and scenario stylesheet", () => {
+  const pages = fs.readFileSync(new URL("../platform/pages.js", import.meta.url), "utf8");
+  const index = fs.readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+  const start = pages.indexOf("export function sim21Page");
+  const end = pages.indexOf("export function sim22Page");
+  const src = pages.slice(start, end);
+  assert.match(src, /id="visual-mode-host"/);
+  assert.match(index, /\/css\/scenarios\.css/);
+});

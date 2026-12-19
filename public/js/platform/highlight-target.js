@@ -109,9 +109,18 @@ export function resolveTutorialTarget(root, highlight) {
   );
 }
 
+function openHiddenLabChrome(target) {
+  let node = target;
+  while (node && node !== document.documentElement) {
+    if (node.matches?.("details.control-panel") && !node.open) node.open = true;
+    node = node.parentElement;
+  }
+}
+
 export function placeTutorialHighlight(spot, panel, target) {
   if (!spot || !panel || typeof window === "undefined") return;
   if (target) {
+    openHiddenLabChrome(target);
     if (typeof target.scrollIntoView === "function") {
       target.scrollIntoView({ block: "nearest", inline: "nearest" });
     }

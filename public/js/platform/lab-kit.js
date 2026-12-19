@@ -14,6 +14,7 @@ import {
 } from "/lib/camera.js";
 import { fileForFormat, triggerDownload } from "/lib/export-trials.js";
 import { PLANET_CHIP_ORDER, planetById, planetChipStyle, planetIcon } from "/lib/planets.js";
+import { isSceneHudOpen, onSceneHudChange, setSceneHudOpen } from "./scene-hud.js";
 import { bindTheoryVisuals } from "./theory-visuals.js";
 
 function iconSvg(name, inner) {
@@ -31,6 +32,13 @@ function iconFullscreen() {
   return iconSvg(
     "fullscreen",
     `<g class="icon-expand"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M8 3H3v5M16 3h5v5M8 21H3v-5M21 16v5h-5"/></g>`,
+  );
+}
+
+function iconEye() {
+  return iconSvg(
+    "hud",
+    `<path fill="none" stroke="currentColor" stroke-width="1.8" d="M2.8 12S6.5 6 12 6s9.2 6 9.2 6-3.7 6-9.2 6S2.8 12 2.8 12z"/><circle class="icon-pupil" cx="12" cy="12" r="2.4" fill="currentColor"/>`,
   );
 }
 
@@ -117,6 +125,7 @@ const ACTION_ICONS = {
     `<path class="icon-chevron" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M10 5l7 7-7 7"/>`,
   ),
   fullscreen: iconFullscreen(),
+  hud: iconEye(),
   download: iconDownload(),
   open: iconSvg(
     "open",
@@ -157,7 +166,8 @@ function actionOf(el) {
   if (id === "tutorial-next" || id === "learning-next") return "next";
   if (id === "tutorial-close" || id === "learning-close") return "close";
   if (id === "tutorial-restart" || id === "learning-restart") return "reset";
-  if (id === "btn-fullscreen") return "fullscreen";
+  if (id === "btn-fullscreen" || id === "btn-stage-fullscreen") return "fullscreen";
+  if (id === "btn-scene-hud") return "hud";
   if (id === "btn-download") return "download";
   if (el.matches?.("a.btn.primary")) return "open";
   if (el.matches?.("a.btn.ghost-paper")) return "go";
@@ -165,8 +175,88 @@ function actionOf(el) {
   return "";
 }
 
+const PRIMARY_CONTROL_HEAD =
+  /^(system|presets|scenario|experiments|environment|investigation|positive direction|quick angles|surface)$/i;
+
+function controlHeading(el) {
+  return el.querySelector?.(":scope > .control-head span, :scope > .control-head")?.textContent?.trim() || "";
+}
+
+function isPrimaryControl(el) {
+  if (!el?.classList) return false;
+  if (
+    el.id === "scenario-selector" ||
+    el.id === "environment-selector" ||
+    el.id === "relationship-investigation" ||
+    el.id === "force-controls"
+  ) {
+    return true;
+  }
+  if (el.classList.contains("force-table-wrap")) return true;
+  return PRIMARY_CONTROL_HEAD.test(controlHeading(el));
+}
+
+function enhanceControlPanel(root) {
+  root.querySelectorAll?.(".track-controls").forEach((host) => {
+    if (host.querySelector(":scope > .control-panel")) return;
+    const kids = [...host.children];
+    if (!kids.length) return;
+    const advanced = kids.filter((el) => !isPrimaryControl(el));
+    if (!advanced.length) return;
+    const details = document.createElement("details");
+    details.className = "control-panel";
+    details.id = "control-panel";
+    const summary = document.createElement("summary");
+    summary.textContent = advanced.length === kids.length ? "Controls" : "Advanced controls";
+    const body = document.createElement("div");
+    body.className = "control-panel-body";
+    advanced.forEach((el) => body.appendChild(el));
+    details.append(summary, body);
+    host.appendChild(details);
+  });
+}
+
+function syncSceneHudButton(button, on) {
+  if (!button) return;
+  button.setAttribute("aria-pressed", String(on));
+  const label = on ? "Hide scene information" : "Show scene information";
+  button.title = label;
+  button.setAttribute("aria-label", label);
+}
+
+function enhanceStageTools(root) {
+  let created = false;
+  root.querySelectorAll?.(".stage").forEach((stage) => {
+    if (stage.querySelector(":scope > .stage-tools")) return;
+    const tools = document.createElement("div");
+    tools.className = "stage-tools";
+    tools.innerHTML = `
+      <button type="button" class="icon-btn action-hud" id="btn-scene-hud" aria-pressed="false" title="Show scene information" aria-label="Show scene information">${iconEye()}</button>
+      <button type="button" class="icon-btn action-fullscreen" id="btn-stage-fullscreen" title="Fullscreen animation" aria-label="Fullscreen animation">${iconFullscreen()}</button>
+    `;
+    stage.appendChild(tools);
+    const hudBtn = tools.querySelector("#btn-scene-hud");
+    hudBtn?.addEventListener("click", () => {
+      const on = setSceneHudOpen(!isSceneHudOpen());
+      syncSceneHudButton(hudBtn, on);
+    });
+    created = true;
+  });
+  return created;
+}
+
+export function enhanceLabUi(root = document) {
+  if (!root?.querySelectorAll) return;
+  enhanceControlPanel(root);
+  if (enhanceStageTools(root)) {
+    setSceneHudOpen(false);
+    root.querySelectorAll?.("#btn-scene-hud").forEach((btn) => syncSceneHudButton(btn, false));
+  }
+}
+
 export function decorateActionButtons(root = document) {
   if (!root?.querySelectorAll) return;
+  enhanceLabUi(root);
   root.querySelectorAll("button.btn, a.btn, button.icon-btn, #tutorial-close, #tutorial-restart, #learning-close, #learning-restart").forEach((el) => {
     if (el.dataset.iconified === "1") return;
     const action = actionOf(el);
@@ -196,7 +286,7 @@ export function labIconToolbar() {
   return `
     <div class="icon-toolbar" role="group" aria-label="Lab tools">
       <button type="button" class="icon-btn action-reset" id="btn-reset" title="Reset" aria-label="Reset">${iconReset()}</button>
-      <button type="button" class="icon-btn action-fullscreen" id="btn-fullscreen" title="Fullscreen" aria-label="Fullscreen">${iconFullscreen()}</button>
+      <button type="button" class="icon-btn action-fullscreen" id="btn-fullscreen" title="Fullscreen animation" aria-label="Fullscreen animation">${iconFullscreen()}</button>
       <div class="download-menu">
         <button type="button" class="icon-btn action-download" id="btn-download" title="Download trials" aria-label="Download trials" aria-haspopup="menu" aria-expanded="false" disabled>${iconDownload()}</button>
         <div class="download-pop" id="download-pop" hidden role="menu" aria-label="Download format">
@@ -460,25 +550,42 @@ export function bindResetButtons(root, onReset) {
   return () => buttons.forEach((btn) => btn.removeEventListener("click", onReset));
 }
 
-export function bindFullscreen(button) {
-  if (!button) return () => {};
-  const target = document.documentElement;
+export function bindSceneHudRedraw(paint) {
+  if (typeof paint !== "function") return () => {};
+  return onSceneHudChange(() => paint());
+}
+
+export function bindFullscreen(button, root = document) {
+  const shell = button?.closest?.(".sim-shell") || root.querySelector?.(".sim-shell") || document.querySelector?.(".sim-shell");
+  const stage = shell?.querySelector?.(".stage");
+  const target = stage || document.documentElement;
+  if (!button && !stage) return () => {};
 
   function active() {
     return document.fullscreenElement || document.webkitFullscreenElement || null;
   }
 
+  function fsButtons() {
+    const scope = shell || root;
+    return [...(scope.querySelectorAll?.("#btn-fullscreen, #btn-stage-fullscreen, button.action-fullscreen") || [])];
+  }
+
   function isOn() {
     const el = active();
-    return el === target || el === document.body || el === document.getElementById("page-root");
+    if (!el) return false;
+    return el === target || el.contains?.(target) || target.contains?.(el);
   }
 
   function enter() {
+    const req = target.requestFullscreen || target.webkitRequestFullscreen;
     try {
-      if (target.requestFullscreen) return target.requestFullscreen().catch(() => {});
-      return target.webkitRequestFullscreen?.call(target);
+      const pending = req?.call(target);
+      if (pending && typeof pending.catch === "function") {
+        return pending.catch(() => document.documentElement.requestFullscreen?.().catch(() => {}));
+      }
+      return pending;
     } catch {
-      return undefined;
+      return document.documentElement.requestFullscreen?.();
     }
   }
 
@@ -489,21 +596,32 @@ export function bindFullscreen(button) {
 
   function sync() {
     const on = isOn();
-    button.setAttribute("aria-pressed", String(on));
-    button.title = on ? "Exit fullscreen" : "Fullscreen";
-    button.setAttribute("aria-label", on ? "Exit fullscreen" : "Fullscreen");
+    fsButtons().forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(on));
+      const label = on ? "Exit fullscreen" : "Fullscreen animation";
+      btn.title = label;
+      btn.setAttribute("aria-label", label);
+    });
     target.classList.toggle("is-fullscreen", on);
     document.body?.classList.toggle("is-fullscreen", on);
+    window.dispatchEvent(new Event("resize"));
   }
 
-  button.addEventListener("click", () => {
-    if (active()) exit();
+  function onClick(event) {
+    if (!event.target.closest?.("#btn-fullscreen, #btn-stage-fullscreen, button.action-fullscreen")) return;
+    event.preventDefault();
+    if (active() && isOn()) exit();
+    else if (active()) exit();
     else enter();
-  });
+  }
+
+  const clickRoot = shell || button?.parentElement || document;
+  clickRoot.addEventListener("click", onClick);
   document.addEventListener("fullscreenchange", sync);
   document.addEventListener("webkitfullscreenchange", sync);
   sync();
   return () => {
+    clickRoot.removeEventListener("click", onClick);
     document.removeEventListener("fullscreenchange", sync);
     document.removeEventListener("webkitfullscreenchange", sync);
     if (!isOn()) {

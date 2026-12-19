@@ -1,0 +1,20 @@
+---
+description: Off-Earth Layer 0 horizons never use Earth cities; use planet terrain plus aerospace silhouettes.
+globs: public/js/scenarios*/**/*.js,public/js/scenarios/**/*.js,public/js/planet-surface.js
+alwaysApply: true
+---
+
+# Off-Earth horizons
+
+When `planet !== "earth"`, Layer 0 must never include Earth skyscrapers, suburban roofs, or Earth trees.
+
+Default Layer 0 (opacity `0.42–0.50`, no harsh terrain outlines, cache offscreen when the far plane is cached) from `public/js/scenarios/planet-horizon.js` (`drawPlanetHorizon`):
+
+- **Moon / Mercury:** crater-rim peaks `#5b6472` / `#6b7280` on `#060913`, plus solar-array farm, deep-space dish, vertical lander; crescent/detailed Earth in the sky.
+- **Mars:** mesas + shield volcano `#8f4225` / `#a34828` under `#c97a4b` → `#8f4726`, plus lander, relay mast, cylindrical habs.
+- **Venus:** volcanic ridges `#7c4a21` in sulfuric clouds `#d97706` → `#92400e` at `0.55`.
+- **Gas giants:** ice ridges `#7dd3fc` / `#64748b` with a parent planet at `0.45`.
+
+Off-Earth vehicles/props use matte aerospace fills (`#e2e5e9`, `#4b5563`, `#d97706`, `#d96b27`) and `2px` `#181c22` outlines — never black sprites with neon-cyan outlines.
+
+Do not change `public/js/scenarios/missile.js` horizons; that scene is already defined.

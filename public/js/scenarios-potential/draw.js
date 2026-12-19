@@ -4,6 +4,7 @@
  */
 
 import { formatSigned, formatUnsigned } from "../../../lib/potential.js";
+import { isSceneHudOpen } from "../platform/scene-hud.js";
 import { createParallaxCache, withCachedLayer } from "../scenarios/layers.js";
 
 export const INK = "#0f172a";
@@ -151,6 +152,7 @@ export function drawBandTint(ctx, view, yH, y0, ug) {
 }
 
 export function drawTelemetryCard(ctx, title, lines) {
+  if (!isSceneHudOpen()) return;
   const { x, y, w } = TELEMETRY;
   const headerHeight = 22;
   const lineHeight = 15;
@@ -179,6 +181,7 @@ export function drawTelemetryCard(ctx, title, lines) {
 }
 
 export function drawObjectiveCard(ctx, view, title, body, challenge) {
+  if (!isSceneHudOpen()) return { x: 0, y: 0, w: 0, h: 0 };
   const w = OBJECTIVE_W;
   const x = view.cssW - w - 12;
   const y = 12;
