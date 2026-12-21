@@ -456,6 +456,42 @@ export const DERIVES = {
     ],
   ),
 
+  energyConservation: derive(
+    "When only gravity and ideal springs act, kinetic and potential energy trade. Their sum is mechanical energy, and that total does not change.",
+    [
+      {
+        eq: `${S.k()} = ½ ${S.m()} ${S.v()}²`,
+        note: "Kinetic energy is never negative. It is largest where the object is fastest — the bottom of a drop or the release of a spring.",
+      },
+      {
+        eq: `${S.u("U")}<sub>g</sub> = ${S.m()} ${S.g()} ${S.x("h")}, &nbsp; ${S.u("U")}<sub>s</sub> = ½ ${S.k("k")} ${S.x()}²`,
+        note: "Gravitational energy uses height above a chosen zero. Elastic energy uses displacement from the unstretched length.",
+      },
+      {
+        eq: `${S.k()} + ${S.u("U")}<sub>g</sub> + ${S.u("U")}<sub>s</sub> = E<sub>mech</sub> = constant`,
+        note: "Frictionless track, undamped swing, ice launch: mechanical energy is the conserved total. Nonconservative work is the next story.",
+      },
+    ],
+  ),
+
+  ethFkD: derive(
+    "Kinetic friction and damping do not delete joules. They convert mechanical energy into thermal energy, so the books still add up.",
+    [
+      {
+        eq: `${S.w("W")}<sub>f</sub> = −${S.f("f")}<sub>k</sub> ${S.d("d")} = −${S.mu("μ")}<sub>k</sub> ${S.n()} ${S.d("d")}`,
+        note: "Kinetic friction opposes the displacement, so this work is negative. That is energy leaving the mechanical accounts.",
+      },
+      {
+        eq: `Δ${S.u("E")}<sub>th</sub> = ${S.f("f")}<sub>k</sub> ${S.d("d")}`,
+        note: "Name the missing mechanical energy E_th. It accumulates; it is never allowed to go negative or to vanish from the total.",
+      },
+      {
+        eq: `${S.k()} + ${S.u("U")} + ${S.u("E")}<sub>th</sub> = E<sub>total</sub> = constant`,
+        note: "Including thermal energy restores conservation. A smaller apex or a damped swing is evidence of E_th, not of destroyed energy.",
+      },
+    ],
+  ),
+
   projectileSplit: derive(
     "A launch velocity is one vector. Gravity has no horizontal component, so the x-motion is constant-v while the y-motion is constant-a.",
     [

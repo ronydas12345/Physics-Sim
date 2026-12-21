@@ -14,6 +14,7 @@ import { tutorials as t29 } from "./sim-2-9.js";
 import { tutorials as t31 } from "./sim-3-1.js";
 import { tutorials as t32 } from "./sim-3-2.js";
 import { tutorials as t33 } from "./sim-3-3.js";
+import { tutorials as t34 } from "./sim-3-4.js";
 
 const REGISTRY = {
   "1-1": t11,
@@ -32,6 +33,7 @@ const REGISTRY = {
   "3-1": t31,
   "3-2": t32,
   "3-3": t33,
+  "3-4": t34,
 };
 
 export function getTutorials(simulationId) {

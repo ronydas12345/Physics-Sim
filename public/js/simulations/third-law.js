@@ -7,6 +7,7 @@ import {
   createState,
   directionInfo,
   evaluateChallenge,
+  forcePair,
   formatSigned,
   formatUnsigned,
   generateChallenge,
@@ -25,12 +26,15 @@ import {
   teacherReport,
 } from "/lib/thirdlaw.js";
 import { forceArrowSpan, scaleForceMagnitude } from "/lib/forces.js";
+import { planetById, sceneForGravity } from "/lib/planets.js";
+import { challengeQuestionKey, createArenaScoreboard } from "/lib/challenge-scoreboard.js";
 import { renderTimeSeries, renderXYScatter, timeAtPointer } from "../graphs.js";
 import {
   bindCameraMode,
   bindChallenge,
   bindDownload,
   bindFullscreen,
+  bindSceneHudRedraw,
   bindIdentityToggle,
   bindLabTabs,
   bindResetButtons,
@@ -40,6 +44,17 @@ import {
 import { bindTutorial } from "../platform/tutorial.js";
 import { themeCanvas } from "../platform/theme.js";
 import { CAMERA, cameraRange, cameraScale } from "/lib/camera.js";
+import { createCouplerScene } from "../scenarios-third/coupler.js";
+import { createLanderScene } from "../scenarios-third/lander.js";
+import { createDockScene } from "../scenarios-third/dock.js";
+import {
+  PERSONIFIED_SCENARIOS,
+  bindVisualModeBar,
+  loadVisualPrefs,
+  physicsFor,
+  visualModeMarkup,
+} from "../scenarios-third/visual-mode.js";
+import { thirdHorizonOf } from "../scenarios-third/worlds.js";
 
 const COLOR_A = "#c45c26";
 const COLOR_B = "#1c6b73";
@@ -96,7 +111,7 @@ function worldView(canvas, live, cameraOpts = {}) {
   const plotH = Math.max(1, cssH - pad.t - pad.b);
   if (vertical) {
     const { lo, hi, span } = cameraRange([live.A.y, live.B.y], {
-      mode: CAMERA.FIT,
+      mode: CAMERA.ORIGIN,
       pad: 3,
       minSpan: 12,
       plotPx: plotH,
@@ -105,10 +120,10 @@ function worldView(canvas, live, cameraOpts = {}) {
     const scale = cameraScale(span, plotH);
     const originX = cssW / 2;
     const originY = pad.t + hi * scale;
-    return { cssW, cssH, dpr, pad, scale, originX, originY, lo, hi, vertical, groundY: cssH - pad.b };
+    return attachViewFns({ cssW, cssH, dpr, pad, scale, originX, originY, lo, hi, vertical, groundY: cssH - pad.b });
   }
   const { lo, hi, span } = cameraRange([live.A.x, live.B.x], {
-    mode: CAMERA.FIT,
+    mode: CAMERA.ORIGIN,
     pad: 3.5,
     minSpan: VIEW_SPAN_M,
     plotPx: plotW,
@@ -117,7 +132,7 @@ function worldView(canvas, live, cameraOpts = {}) {
   const scale = cameraScale(span, plotW);
   const originX = pad.l + (0 - lo) * scale;
   const groundY = cssH - pad.b;
-  return {
+  return attachViewFns({
     cssW,
     cssH,
     dpr,
@@ -129,7 +144,13 @@ function worldView(canvas, live, cameraOpts = {}) {
     hi,
     vertical: false,
     groundY,
-  };
+  });
+}
+
+function attachViewFns(view) {
+  view.xOf = (x) => xOf(x, view);
+  view.yOf = (y) => yOf(y, view);
+  return view;
 }
 
 function xOf(x, view) {
@@ -169,7 +190,7 @@ function drawForceOn(ctx, ox, oy, force, color, body) {
   ctx.fillText(`${force.label} ${formatUnsigned(force.magnitude, "N")} ${info.arrow}`, span.x2 + (span.x2 >= ox ? 6 : -6), span.y2);
 }
 
-function renderScene(canvas, state, cameraOpts = {}) {
+function renderScene(canvas, state, cameraOpts = {}, scene = null) {
   const live = liveState(state);
   const view = worldView(canvas, live, cameraOpts);
   const { cssW, cssH, dpr, originX, groundY, lo, hi, scale, vertical } = view;
@@ -177,15 +198,15 @@ function renderScene(canvas, state, cameraOpts = {}) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cssW, cssH);
   const sky = ctx.createLinearGradient(0, 0, 0, cssH);
-  sky.addColorStop(0, "#d7ebf7");
-  sky.addColorStop(1, "#f4efe6");
+  sky.addColorStop(0, scene?.skyTop || "#d7ebf7");
+  sky.addColorStop(1, scene?.skyBottom || "#f4efe6");
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, cssW, cssH);
 
   if (state.visual?.floor && !vertical) {
-    ctx.fillStyle = "#5c4634";
+    ctx.fillStyle = scene?.soil || "#5c4634";
     ctx.fillRect(0, groundY, cssW, cssH - groundY);
-    ctx.fillStyle = "#6f8f63";
+    ctx.fillStyle = scene?.ground || "#6f8f63";
     ctx.fillRect(0, groundY, cssW, 10);
     ctx.strokeStyle = "rgba(27,36,48,0.7)";
     ctx.fillStyle = "#1b2430";
@@ -270,6 +291,7 @@ function renderObjectFbd(canvas, state, objectId, color) {
   ctx.fillStyle = theme.fill;
   ctx.fillRect(0, 0, cssW, cssH);
   const live = liveState(state);
+  const pair = forcePair(state);
   const obj = live[objectId];
   const cx = cssW / 2;
   const cy = cssH / 2 + 8;
@@ -289,7 +311,7 @@ function renderObjectFbd(canvas, state, objectId, color) {
   ctx.textAlign = "center";
   ctx.textBaseline = "bottom";
   ctx.fillText(`${obj.name} FBD`, cx, cy - 14);
-  const forces = objectId === "A" ? [live.pair.forceBonA, ...state.extras.filter((f) => f.target === "A")] : [live.pair.forceAonB, ...state.extras.filter((f) => f.target === "B")];
+  const forces = objectId === "A" ? [pair.forceBonA, ...state.extras.filter((f) => f.target === "A")] : [pair.forceAonB, ...state.extras.filter((f) => f.target === "B")];
   for (const force of forces) {
     drawForceOn(ctx, cx, cy, force, objectId === "A" ? COLOR_A : COLOR_B);
   }
@@ -354,6 +376,14 @@ function renderDiagram(canvas, state) {
 }
 
 export function mountThirdLaw(root) {
+  const visualHost = root.querySelector("#visual-mode-host");
+  const visualPrefs = loadVisualPrefs();
+  if (visualHost) visualHost.innerHTML = visualModeMarkup(visualPrefs);
+  const scenes = {
+    coupler: createCouplerScene(),
+    lander: createLanderScene(),
+    dock: createDockScene(),
+  };
   const canvas = root.querySelector("#axis-canvas");
   const fbdA = root.querySelector("#fbd-a");
   const fbdB = root.querySelector("#fbd-b");
@@ -372,8 +402,12 @@ export function mountThirdLaw(root) {
   const extraMag = root.querySelector("#extra-mag");
   const extraDir = root.querySelector("#extra-dir");
   const extraTarget = root.querySelector("#extra-target");
+  const gInput = root.querySelector("#g-input");
 
   let state = createState();
+  let planetId = "earth";
+  let visualG = 9.8;
+  let planetBackgrounds = true;
   let running = false;
   let raf = 0;
   let lastStamp = 0;
@@ -385,6 +419,28 @@ export function mountThirdLaw(root) {
   let graphs = { x: true, v: true };
   let identityOn = () => false;
   let selectedChoice = null;
+  const scoreboard = createArenaScoreboard();
+
+  function illustrated() {
+    return visualPrefs.mode === "scenario";
+  }
+
+  function sceneId() {
+    return scenes[visualPrefs.scenario] ? visualPrefs.scenario : "coupler";
+  }
+
+  function setVisualG(g, id = null) {
+    visualG = Number.isFinite(Number(g)) ? Number(g) : 9.8;
+    if (id) {
+      planetId = id;
+      return;
+    }
+    planetId = thirdHorizonOf(visualG, null).planetId;
+  }
+
+  function visualSnap() {
+    return { ...snapshot(state), g: visualG, planetId: planetId || "custom" };
+  }
 
   const trials = createTrialBook({
     columns: 8,
@@ -542,6 +598,13 @@ export function mountThirdLaw(root) {
     },
     describeCard,
     describeFeedback,
+    onQuestion(spec) {
+      scoreboard.beginQuestion(challengeQuestionKey(spec, String(Date.now())));
+    },
+    onGrade(ok) {
+      scoreboard.grade(ok);
+      paint();
+    },
   });
 
   function readNumber(input, fallback) {
@@ -569,7 +632,14 @@ export function mountThirdLaw(root) {
     PLAYBACK_SPEEDS.forEach((speed) => {
       root.querySelector(`[data-speed="${speed}"]`)?.classList.toggle("active", speed === playback);
     });
-    [massA, massB, dirInput, tInput, extraMag, extraDir, extraTarget].forEach((el) => {
+    root.querySelectorAll("[data-planet]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.planet === planetId);
+      btn.disabled = busy;
+    });
+    const bg = root.querySelector("#planet-backgrounds");
+    if (bg && document.activeElement !== bg) bg.checked = planetBackgrounds;
+    if (gInput && document.activeElement !== gInput) gInput.value = String(visualG);
+    [massA, massB, dirInput, tInput, extraMag, extraDir, extraTarget, gInput].forEach((el) => {
       if (el) el.disabled = busy;
     });
     root.querySelector("#btn-play").disabled = busy;
@@ -586,7 +656,27 @@ export function mountThirdLaw(root) {
     const live = liveState(state);
     const vertical = Math.abs(live.A.y - live.B.y) > Math.abs(live.A.x - live.B.x);
     const extra = vertical ? VERTICAL_CAMERA_EXTRA : CAMERA_EXTRA;
-    renderScene(canvas, state, camera?.options(extra) || { mode: CAMERA.FIT, ...extra });
+    const cameraOpts = camera?.options(extra) || { mode: CAMERA.ORIGIN, ...extra };
+    if (illustrated()) {
+      const view = worldView(canvas, live, cameraOpts);
+      const midX = (xOf(live.A.x, view) + xOf(live.B.x, view)) / 2;
+      view.camera = {
+        mode: camera?.mode || CAMERA.ORIGIN,
+        parallaxX: camera?.mode === CAMERA.FOLLOW ? midX - view.cssW / 2 : 0,
+      };
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+      ctx.clearRect(0, 0, view.cssW, view.cssH);
+      scenes[sceneId()].draw(ctx, view, {
+        state,
+        live,
+        snap: visualSnap(),
+        scoreboard: scoreboard.snapshot(),
+      });
+    } else {
+      const scene = sceneForGravity({ planetId, backgroundsOn: planetBackgrounds });
+      renderScene(canvas, state, cameraOpts, scene);
+    }
     renderObjectFbd(fbdA, state, "A", COLOR_A);
     renderObjectFbd(fbdB, state, "B", COLOR_B);
     renderDiagram(diagram, state);
@@ -594,7 +684,14 @@ export function mountThirdLaw(root) {
     const dirA = directionInfo(snap.forceAonB.direction);
     const dirB = directionInfo(snap.forceBonA.direction);
     const crit = pairCriteria(state);
+    const planet = planetById(planetId);
     root.querySelector("#read-t").textContent = formatUnsigned(snap.time, "s");
+    const gRead = root.querySelector("#read-g");
+    if (gRead) {
+      gRead.textContent = planet
+        ? `${formatUnsigned(visualG, "m/s²")} · ${planet.name}`
+        : formatUnsigned(visualG, "m/s²");
+    }
     root.querySelector("#read-faonb").textContent = `${formatUnsigned(snap.forceAonB.magnitude, "N")} ${dirA.arrow}`;
     root.querySelector("#read-fbona").textContent = `${formatUnsigned(snap.forceBonA.magnitude, "N")} ${dirB.arrow}`;
     root.querySelector("#read-diff").textContent = formatUnsigned(crit.difference, "N");
@@ -670,7 +767,15 @@ export function mountThirdLaw(root) {
   function onReset() {
     if (autoRecord && state.time > 1e-9) trials.record(trialSnapshot());
     stopLoop();
-    state = createState({ scenario: "two-boxes", dynamicMode: state.dynamicMode, showNetForce: state.showNetForce });
+    if (illustrated()) {
+      state = createState({
+        ...physicsFor(sceneId()),
+        dynamicMode: state.dynamicMode,
+        showNetForce: state.showNetForce,
+      });
+    } else {
+      state = createState({ scenario: "two-boxes", dynamicMode: state.dynamicMode, showNetForce: state.showNetForce });
+    }
     paint();
   }
 
@@ -706,6 +811,7 @@ export function mountThirdLaw(root) {
     },
   });
   const unbindFullscreen = bindFullscreen(root.querySelector("#btn-fullscreen"));
+  const unbindHud = bindSceneHudRedraw(paint);
   const unbindTutorial = bindTutorial(root, { simulationId: "2-3" });
 
   const onKey = (event) => {
@@ -789,15 +895,42 @@ export function mountThirdLaw(root) {
     paint();
   });
   camera = bindCameraMode(root, {
-    objectCount: 2,
+    objectCount: 1,
     rangeForLock: () => {
       const live = liveState(state);
       const vertical = Math.abs(live.A.y - live.B.y) > Math.abs(live.A.x - live.B.x);
       const extra = vertical ? VERTICAL_CAMERA_EXTRA : CAMERA_EXTRA;
-      const mode = camera.mode === CAMERA.STATIONARY ? CAMERA.FIT : camera.mode;
+      const mode = camera.mode === CAMERA.STATIONARY ? CAMERA.ORIGIN : camera.mode;
       return cameraRange(vertical ? [live.A.y, live.B.y] : [live.A.x, live.B.x], { ...extra, mode });
     },
     onChange: () => paint(),
+  });
+  bindVisualModeBar(root, {
+    prefs: visualPrefs,
+    onChange(prefs) {
+      const item = PERSONIFIED_SCENARIOS.find((row) => row.id === prefs.scenario);
+      if (prefs.mode === "scenario" && item?.physics) {
+        applyScenario(item.physics);
+        return;
+      }
+      paint();
+    },
+  });
+  root.querySelectorAll("[data-planet]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const planet = planetById(btn.dataset.planet);
+      if (!planet) return;
+      setVisualG(planet.g, planet.id);
+      paint();
+    });
+  });
+  root.querySelector("#planet-backgrounds")?.addEventListener("change", (event) => {
+    planetBackgrounds = event.target.checked;
+    paint();
+  });
+  gInput?.addEventListener("change", () => {
+    setVisualG(readNumber(gInput, visualG));
+    paint();
   });
   root.querySelector("#toggle-net").addEventListener("change", (event) => {
     state.showNetForce = event.target.checked;
@@ -850,12 +983,17 @@ export function mountThirdLaw(root) {
   resize.observe(graphHeight);
   trials.render(trialBody);
   download.sync();
+  if (visualPrefs.mode === "scenario") {
+    const item = PERSONIFIED_SCENARIOS.find((row) => row.id === visualPrefs.scenario);
+    if (item?.physics) applyScenario(item.physics);
+  }
   paint();
 
   return () => {
     stopLoop();
     download.destroy();
     unbindFullscreen?.();
+    unbindHud?.();
     unbindTutorial?.();
     resize.disconnect();
     window.removeEventListener("keydown", onKey);

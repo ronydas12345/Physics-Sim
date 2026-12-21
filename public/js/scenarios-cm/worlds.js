@@ -29,8 +29,8 @@ export const RULER = Object.freeze({
 
 export const STANCHIONS = Object.freeze([-20, -10, 0, 10, 20]);
 
-export const MASS_SCALE_MIN = 0.82;
-export const MASS_SCALE_MAX = 1.35;
+export const MASS_SCALE_MIN = 0.85;
+export const MASS_SCALE_MAX = 1.3;
 export const MASS_REF = 2;
 export const CM_RADIUS = 12;
 export const BASE_PUCK_R = 16;
@@ -53,53 +53,77 @@ export const MID_STROKE_W = 1.25;
 export const MID_SATURATE = 0.8;
 
 export const SKINS = Object.freeze({
-  rail: Object.freeze({
-    id: "rail",
-    a: "#1d4ed8",
-    b: "#d97706",
-    cm: "#0891b2",
-    cmStroke: "#0f172a",
-    cmStrokeW: HERO_STROKE,
-    dropTick: true,
-    trail: null,
-    dark: false,
-    system: Object.freeze({
-      kind: "dash",
-      stroke: "#0284c7",
-      fill: "rgba(2, 132, 199, 0.06)",
-    }),
-  }),
-  transit: Object.freeze({
-    id: "transit",
-    a: "#2563eb",
-    b: "#c2410c",
-    cm: "#0f172a",
-    cmStroke: "#facc15",
-    cmStrokeW: 2,
-    dropTick: false,
-    trail: "rgba(250, 204, 21, 0.45)",
-    dark: false,
-    system: Object.freeze({
-      kind: "solid",
-      stroke: "#0f172a",
-      fill: "rgba(248, 250, 252, 0.14)",
-    }),
-  }),
-  telemetry: Object.freeze({
-    id: "telemetry",
+  booster: Object.freeze({
+    id: "booster",
     a: "#38bdf8",
+    aAlt: "#e2e5e9",
     b: "#fb923c",
+    bAlt: "#f8fafc",
     cm: "#c4b5fd",
     cmStroke: "#0f172a",
     cmStrokeW: HERO_STROKE,
-    dropTick: false,
+    cmHint: "#c4b5fd",
+    dropTick: true,
     trail: null,
     dark: true,
+    labelFromContact: 44,
+    velArrowLift: 42,
     system: Object.freeze({
       kind: "caps",
       stroke: "#2dd4bf",
       cap: "#818cf8",
       fill: "rgba(45, 212, 191, 0.05)",
+    }),
+  }),
+  skatepark: Object.freeze({
+    id: "skatepark",
+    a: "#0f766e",
+    b: "#ea580c",
+    cm: "#fef3c7",
+    cmStroke: "#9a3412",
+    cmStrokeW: HERO_STROKE,
+    cmHint: "#9a3412",
+    dropTick: true,
+    trail: "rgba(154, 52, 18, 0.45)",
+    dark: false,
+    labelFromContact: 56,
+    velArrowLift: 52,
+    system: Object.freeze({
+      kind: "dash",
+      stroke: "#0d9488",
+      fill: "rgba(13, 148, 136, 0.06)",
+      tag: Object.freeze({
+        kind: "pill",
+        fill: "rgba(15, 23, 42, 0.90)",
+        stroke: "#2dd4bf",
+        color: "#5eead4",
+      }),
+    }),
+  }),
+  regatta: Object.freeze({
+    id: "regatta",
+    a: "#1d4ed8",
+    b: "#d97706",
+    cm: "#0f172a",
+    cmStroke: "#fde047",
+    cmStrokeW: 2,
+    cmHint: "#fde047",
+    cmInk: false,
+    dropTick: true,
+    trail: "rgba(253, 224, 71, 0.5)",
+    dark: false,
+    labelFromContact: 64,
+    velArrowLift: 38,
+    system: Object.freeze({
+      kind: "solid",
+      stroke: "#1d4ed8",
+      fill: "rgba(29, 78, 216, 0.06)",
+      tag: Object.freeze({
+        kind: "pill",
+        fill: "rgba(15, 23, 42, 0.90)",
+        stroke: "#60a5fa",
+        color: "#dbeafe",
+      }),
     }),
   }),
 });

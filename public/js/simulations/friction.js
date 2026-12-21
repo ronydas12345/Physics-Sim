@@ -38,6 +38,7 @@ import {
   bindChallenge,
   bindDownload,
   bindFullscreen,
+  bindSceneHudRedraw,
   bindIdentityToggle,
   bindLabTabs,
   bindResetButtons,
@@ -704,6 +705,7 @@ export function mountFriction(root) {
     },
   });
   const unbindFullscreen = bindFullscreen(root.querySelector("#btn-fullscreen"));
+  const unbindHud = bindSceneHudRedraw(paint);
   const unbindTutorial = bindTutorial(root, { simulationId: "2-7" });
 
   const onKey = (event) => {
@@ -854,6 +856,7 @@ export function mountFriction(root) {
     window.removeEventListener("keydown", onKey);
     window.removeEventListener("resize", onResize);
     unbindFullscreen();
+    unbindHud();
     unbindTutorial();
   };
 }

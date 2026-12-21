@@ -349,6 +349,26 @@ export const THEORY_GRAPHS = {
     yOfX: (x) => 100 * x * x,
     label: "Us = ½(200 N/m) x²",
   },
+  "etotal-vs-t": {
+    xLabel: "t (s)",
+    yLabel: "E (J)",
+    xMin: 0,
+    xMax: 8,
+    yMin: 0,
+    yMax: 160,
+    yOfX: () => 2 * 9.8 * 6,
+    label: "E_total = KE + Ug + Us + Eth",
+  },
+  "ke-vs-ug": {
+    xLabel: "Ug (J)",
+    yLabel: "KE (J)",
+    xMin: 0,
+    xMax: 120,
+    yMin: 0,
+    yMax: 120,
+    yOfX: (ug) => Math.max(0, 2 * 9.8 * 6 - ug),
+    label: "KE + Ug = constant",
+  },
   "height-vs-theta": {
     xLabel: "θ (°)",
     yLabel: "H (m)",
@@ -1366,6 +1386,53 @@ ANIMATIONS["us-vs-x"] = (canvas, t) => {
   chip(ctx, 16, 12, `k = ${k.toFixed(0)} N/m`, c.ok, "#141414");
   chip(ctx, 150, 12, `x = ${xNow.toFixed(2)} m`, c.teal, "#141414");
   chip(ctx, 270, 12, `Us = ${U.toFixed(1)} J`, c.check, "#141414");
+};
+
+ANIMATIONS["energy-trade"] = (canvas, t) => {
+  const { ctx, w, h, c } = prep(canvas);
+  const u = pingpong(t, 4);
+  const E = 100;
+  const Ug = E * (1 - u);
+  const KE = E - Ug;
+  const bar = (x, val, color, label) => {
+    const bh = Math.max(8, val * 1.4);
+    roundRect(ctx, x, h - 40 - bh, 70, bh, 8);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.fillStyle = c.ink;
+    ctx.font = "700 12px Figtree, sans-serif";
+    ctx.fillText(label, x, h - 18);
+    ctx.fillText(`${val.toFixed(0)} J`, x, h - 48 - bh);
+  };
+  bar(50, KE, c.accent, "KE");
+  bar(150, Ug, c.teal, "Ug");
+  bar(250, E, c.ok, "E_mech");
+  chip(ctx, 16, 12, "smooth track: KE + Ug constant", c.ok, "#141414");
+};
+
+ANIMATIONS["eth-friction"] = (canvas, t) => {
+  const { ctx, w, h, c } = prep(canvas);
+  const u = pingpong(t, 5);
+  const E = 90;
+  const Eth = 40 * u;
+  const Emech = E - Eth;
+  const KE = Emech * 0.55;
+  const Ug = Emech - KE;
+  const bar = (x, val, color, label) => {
+    const bh = Math.max(6, val * 1.5);
+    roundRect(ctx, x, h - 38 - bh, 58, bh, 7);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.fillStyle = c.ink;
+    ctx.font = "700 11px Figtree, sans-serif";
+    ctx.fillText(label, x, h - 16);
+  };
+  bar(36, KE, c.accent, "KE");
+  bar(110, Ug, c.teal, "Ug");
+  bar(184, Eth, c.check, "Eth");
+  bar(258, E, c.ok, "E");
+  chip(ctx, 16, 12, "μk d fills Eth — total stays put", c.check, "#141414");
+  void w;
 };
 
 export const ANIMATION_IDS = Object.keys(ANIMATIONS);

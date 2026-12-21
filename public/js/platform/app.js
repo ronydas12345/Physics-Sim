@@ -1,6 +1,6 @@
 import { mountChrome } from "./chrome.js";
 import { decorateActionButtons } from "./lab-kit.js";
-import { aboutPage, homePage, libraryPage, modulePage, notFoundPage, sim11Page, sim12Page, sim13Page, sim14Page, sim21Page, sim22Page, sim23Page, sim24Page, sim25Page, sim26Page, sim27Page, sim28Page, sim29Page, sim31Page, sim32Page, sim33Page } from "./pages.js";
+import { aboutPage, homePage, libraryPage, modulePage, notFoundPage, sim11Page, sim12Page, sim13Page, sim14Page, sim21Page, sim22Page, sim23Page, sim24Page, sim25Page, sim26Page, sim27Page, sim28Page, sim29Page, sim31Page, sim32Page, sim33Page, sim34Page } from "./pages.js";
 import { fullPagePaths } from "./curriculum.js";
 import { mountVectors1D } from "../simulations/vectors-1d.js";
 import { mountMotion1D } from "../simulations/motion-1d.js";
@@ -18,6 +18,7 @@ import { mountCircular } from "../simulations/circular.js";
 import { mountWorkEnergy } from "../simulations/work-energy.js";
 import { mountVariableForce } from "../simulations/variable-force.js";
 import { mountPotentialEnergy } from "../simulations/potential-energy.js";
+import { mountConservationEnergy } from "../simulations/conservation-energy.js";
 import { mountHeroReel } from "./hero-reel.js";
 import { mountVnScreen, vnPrototypePage } from "../visual-novel/renderer/vn-screen.js";
 
@@ -54,6 +55,7 @@ function resolve(pathname) {
   if (pathname === "/simulations/module-3/3-1") return { name: "sim-3-1" };
   if (pathname === "/simulations/module-3/3-2") return { name: "sim-3-2" };
   if (pathname === "/simulations/module-3/3-3") return { name: "sim-3-3" };
+  if (pathname === "/simulations/module-3/3-4") return { name: "sim-3-4" };
   return { name: "notfound" };
 }
 
@@ -85,6 +87,7 @@ function render() {
     "sim-3-1": "3.1 Work and the Work-Energy Theorem · AP Physics 1",
     "sim-3-2": "3.2 Work by Variable Forces · AP Physics 1",
     "sim-3-3": "3.3 Potential Energy · AP Physics 1",
+    "sim-3-4": "3.4 Conservation of Energy · AP Physics 1",
     notfound: "Not found · AP Physics 1",
     "vn-projectile": "The Quiet Vector · Visual novel",
   };
@@ -150,6 +153,9 @@ function render() {
   } else if (route.name === "sim-3-3") {
     outlet.innerHTML = sim33Page();
     unmount = mountPotentialEnergy(outlet);
+  } else if (route.name === "sim-3-4") {
+    outlet.innerHTML = sim34Page();
+    unmount = mountConservationEnergy(outlet);
   } else outlet.innerHTML = notFoundPage();
 
   if (route.name !== "module") document.title = titles[route.name] || titles.home;

@@ -19,6 +19,9 @@ export const tutorials = {
       section("two", "Two objects", "scene", [
         text("A and B are separate systems. Each arrow starts on the object that experiences that force."),
       ]),
+      section("visuals", "Illustrated scenarios", "visual-mode-host", [
+        text("Coupler Tow-Bar Test, Orbital Mass & Lander Pair, and Dock-Fender Impact Rig are reskins of the same interaction pair. Classic keeps the two-body editor, including Custom."),
+      ]),
       section("interact", "Interaction controls", "force-input", [
         text("The interaction F slider updates A on B and B on A together. You cannot type 20 N and 30 N as a pair."),
       ]),
@@ -35,7 +38,7 @@ export const tutorials = {
         text("Motion mode lets each object accelerate as a = F_net / m. Equal force does not mean equal acceleration."),
       ]),
       section("camera", "Camera", "camera-controls", [
-        text("Fit objects zooms so both stay on screen. Origin also keeps x = 0 in view. Stationary freezes the current window."),
+        text("Origin keeps x = 0 in view. Follow tracks the pair and is the only mode that moves Layer 0 and Layer 1. Stationary freezes the current window."),
       ]),
       section("graphs", "Graphs", "graphs", [
         text("Signed pair forces overlap in magnitude and oppose in sign. Extra forces change net force, not the pair."),
@@ -68,7 +71,7 @@ export const tutorials = {
         formula("A: 20 N ← &nbsp;&nbsp; B: 20 N →"),
       ]),
       section("masses", "Unequal masses", "mass-a", [
-        action("You already know the mass boxes. Set m_A = 2 kg, m_B = 8 kg, F = 20 N."),
+        action("Open Dock-Fender Impact Rig, or set m_A = 2 kg, m_B = 8 kg, F = 20 N."),
         predict("pred-eq", "Are the forces still equal?"),
         compare("pred-eq", "Yes — still 20 N and 20 N"),
         predict("pred-who", "Which object should accelerate more?"),

@@ -21,11 +21,13 @@ import {
   bindCameraMode,
   bindDownload,
   bindFullscreen,
+  bindSceneHudRedraw,
   bindResetButtons,
   cameraModeControls,
   decorateActionButtons,
   labIconToolbar,
   setButtonLabel,
+  setStagePlaying,
 } from "./platform/lab-kit.js";
 import { bindTheoryVisuals } from "./platform/theory-visuals.js";
 import { bindLearningTutorial } from "./learning/engine/instruction-window.js";
@@ -221,6 +223,7 @@ const download = bindDownload(document, {
   },
 });
 bindFullscreen($("btn-fullscreen"));
+bindSceneHudRedraw(drawAll);
 
 function fmt(n, digits) {
   if (!Number.isFinite(n)) return "—";
@@ -992,6 +995,9 @@ function tick(now) {
     }
     wasRunning = true;
   }
+  const cinematicPlaying =
+    scenarioActive() && personifiedScene().isCinematic() && !personifiedScene().isPaused();
+  setStagePlaying(cinematicPlaying || (sim.isRunning && !sim.isPaused && !sim.landed));
   if (wasRunning && sim.landed) {
     wasRunning = false;
     acc = 0;

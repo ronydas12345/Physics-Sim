@@ -49,6 +49,7 @@ export {
   cmMarkerFromSnap,
   createParallaxCache,
   massScale,
+  scaledSize,
   sceneLayout,
   withCachedLayer,
 };
@@ -136,6 +137,11 @@ export function drawContactShadow(ctx, x, y, rx = 16, ry = 3.2) {
   ctx.restore();
 }
 
+function velocityDelta(v, scale = 8, cap = 70, minShaft = 20) {
+  const mag = Math.abs(v) * scale;
+  return Math.sign(v) * Math.max(minShaft, Math.min(cap, mag));
+}
+
 export function drawArrow(ctx, x1, y1, x2, y2, color, width = 2.6) {
   const dx = x2 - x1;
   const dy = y2 - y1;
@@ -199,29 +205,37 @@ export function drawUnmirroredLabels(ctx, view, labels) {
   ctx.restore();
 }
 
-export function drawCoordinateRuler(ctx, view, layout, { ink = HERO_INK, strip, stripStroke } = {}) {
+export function drawCoordinateRuler(ctx, view, layout, {
+  ink = HERO_INK,
+  strip,
+  stripStroke,
+  font = "600 11px IBM Plex Mono, monospace",
+  tick,
+  stripTop = layout.rulerTop,
+  stripBottom = layout.rulerBottom,
+} = {}) {
   const y = layout.rulerY;
   const { x0, x1 } = bleedX(view);
   ctx.save();
   if (strip) {
     ctx.fillStyle = strip;
-    ctx.fillRect(x0, layout.rulerTop, x1 - x0, layout.rulerBottom - layout.rulerTop);
+    ctx.fillRect(x0, stripTop, x1 - x0, stripBottom - stripTop);
     if (stripStroke) {
       ctx.strokeStyle = stripStroke;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(x0, layout.rulerTop + 0.5);
-      ctx.lineTo(x1, layout.rulerTop + 0.5);
+      ctx.moveTo(x0, stripTop + 0.5);
+      ctx.lineTo(x1, stripTop + 0.5);
       ctx.stroke();
     }
   }
-  ctx.strokeStyle = ink;
+  ctx.strokeStyle = tick || ink;
   ctx.lineWidth = 1.4;
   ctx.beginPath();
   ctx.moveTo(x0, y);
   ctx.lineTo(x1, y);
   ctx.stroke();
-  ctx.font = "600 11px IBM Plex Mono, monospace";
+  ctx.font = font;
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
   ctx.fillStyle = ink;
@@ -230,6 +244,7 @@ export function drawCoordinateRuler(ctx, view, layout, { ink = HERO_INK, strip, 
   for (let world = lo; world <= hi; world += RULER.minor) {
     const x = worldToX(world, view);
     const major = world % RULER.major === 0;
+    ctx.strokeStyle = tick || ink;
     ctx.lineWidth = major ? 1.4 : 1;
     ctx.beginPath();
     ctx.moveTo(x, y - (major ? 8 : 4));
@@ -292,10 +307,25 @@ export function drawSystemBoundary(ctx, box, style, tagFill = HERO_INK) {
   if (!(tagX <= TELEMETRY_RIGHT && tagY <= TELEMETRY.maxY && tagX >= TELEMETRY.x)) {
     ctx.save();
     ctx.font = "700 10px Figtree, sans-serif";
-    ctx.fillStyle = tagFill;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText("SYSTEM", tagX, tagY);
+    const tag = style.tag;
+    if (tag?.kind === "pill") {
+      const tw = ctx.measureText("SYSTEM").width + 12;
+      const th = 16;
+      const py = box.y;
+      roundRect(ctx, tagX - 4, py - th / 2, tw, th, 8);
+      ctx.fillStyle = tag.fill;
+      ctx.fill();
+      ctx.strokeStyle = tag.stroke;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = tag.color;
+      ctx.fillText("SYSTEM", tagX + 2, py);
+    } else {
+      ctx.fillStyle = tagFill;
+      ctx.fillText("SYSTEM", tagX, tagY);
+    }
     ctx.restore();
   }
 }
@@ -377,7 +407,7 @@ export function drawCmDiamond(ctx, x, y, skin) {
     ctx.strokeStyle = skin.cmStroke;
     ctx.lineWidth = skin.cmStrokeW;
     ctx.stroke();
-    if (skin.cmStroke !== HERO_INK) {
+    if (skin.cmInk !== false && skin.cmStroke !== HERO_INK) {
       ctx.strokeStyle = HERO_INK;
       ctx.lineWidth = 1;
       ctx.stroke();
@@ -443,15 +473,15 @@ export function drawForceHints(ctx, view, layout, frame, skin) {
   const xA = worldToX(snap.A.x, view);
   const xB = worldToX(snap.B.x, view);
   const xCM = worldToX(snap.xCM, view);
-  const y = layout.contactY - 36;
+  const y = layout.contactY - (skin.velArrowLift || 36);
   if (Math.abs(snap.A.v) > 0.05) {
-    drawArrow(ctx, xA, y, xA + Math.max(-70, Math.min(70, snap.A.v * 8)), y, skin.a);
+    drawArrow(ctx, xA, y, xA + velocityDelta(snap.A.v), y, skin.a);
   }
   if (Math.abs(snap.B.v) > 0.05) {
-    drawArrow(ctx, xB, y + 14, xB + Math.max(-70, Math.min(70, snap.B.v * 8)), y + 14, skin.b);
+    drawArrow(ctx, xB, y + 14, xB + velocityDelta(snap.B.v), y + 14, skin.b);
   }
   if (Math.abs(snap.vCM) > 0.05) {
-    drawArrow(ctx, xCM, layout.railMid - 22, xCM + Math.max(-70, Math.min(70, snap.vCM * 8)), layout.railMid - 22, skin.cmStroke === "#facc15" ? "#facc15" : skin.cm);
+    drawArrow(ctx, xCM, layout.railMid - 22, xCM + velocityDelta(snap.vCM), layout.railMid - 22, skin.cmHint || skin.cm);
   }
   if (Math.abs(snap.internalForce) > 0.05) {
     const mid = (xA + xB) / 2;
@@ -470,7 +500,7 @@ export function drawForceHints(ctx, view, layout, frame, skin) {
   }
 }
 
-export function drawActors(ctx, view, layout, frame, skin, kind) {
+export function drawActors(ctx, view, layout, frame, skin, bodies = "puck") {
   const snap = frame.snap;
   const marker = cmMarkerFromSnap(snap);
   const xA = worldToX(snap.A.x, view);
@@ -480,23 +510,36 @@ export function drawActors(ctx, view, layout, frame, skin, kind) {
   const box = systemBox(view, layout, snap, members);
   drawSystemBoundary(ctx, box, skin.system, skin.dark ? "#e2e8f0" : HERO_INK);
   if (skin.trail && frame.samples?.length) drawCmTrail(ctx, view, layout, frame.samples, skin.trail);
-  if (kind === "bogie") {
+  const slots = { xA, xB, y: layout.contactY, snap, layout, view, skin };
+  if (typeof bodies === "function") {
+    bodies(ctx, slots);
+  } else if (bodies === "bogie") {
     drawBogie(ctx, xA, layout.contactY, skin.a, snap.A.mass);
     drawBogie(ctx, xB, layout.contactY, skin.b, snap.B.mass);
-  } else if (kind === "node") {
+  } else if (bodies === "node") {
     drawNode(ctx, xA, layout.contactY, skin.a, snap.A.mass);
     drawNode(ctx, xB, layout.contactY, skin.b, snap.B.mass);
   } else {
     drawPuck(ctx, xA, layout.contactY, skin.a, snap.A.mass);
     drawPuck(ctx, xB, layout.contactY, skin.b, snap.B.mass);
   }
-  if (skin.dropTick) drawDropTick(ctx, xCM, layout.railMid + CM_RADIUS, layout.rulerY, skin.cm);
+  if (skin.dropTick) {
+    drawDropTick(
+      ctx,
+      xCM,
+      layout.railMid + CM_RADIUS,
+      layout.rulerY,
+      skin.cmStroke === HERO_INK ? skin.cm : skin.cmStroke,
+    );
+  }
   drawCmDiamond(ctx, xCM, layout.railMid, skin);
   drawForceHints(ctx, view, layout, frame, skin);
   const dark = skin.dark;
   const pillFill = dark ? "rgba(15, 23, 42, 0.88)" : "rgba(248, 250, 252, 0.94)";
   const pillColor = dark ? "#f8fafc" : HERO_INK;
-  const pillY = layout.systemTop + 22;
+  const pillY = Number.isFinite(skin.labelFromContact)
+    ? layout.contactY - skin.labelFromContact
+    : layout.systemTop + 22;
   drawUnmirroredLabels(ctx, view, [
     {
       x: xA,

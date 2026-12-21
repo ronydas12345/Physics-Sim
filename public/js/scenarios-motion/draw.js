@@ -416,7 +416,7 @@ export function drawMotionVectors(ctx, view, state, objectY, {
 export function drawVectorLegend(ctx, view) {
   if (!isSceneHudOpen()) return;
   const x = view.cssW - 168;
-  const y = 10;
+  const y = 52;
   ctx.save();
   roundRect(ctx, x, y, 156, 58, 8);
   paint(ctx, "rgba(250,247,240,0.9)", "rgba(36,48,68,0.2)", 1);

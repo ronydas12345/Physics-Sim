@@ -127,13 +127,18 @@ export function extrasMarkup(scenario, state) {
       <button type="button" class="btn" id="sling-release">Test Release</button>
     `;
   }
+  const worlds = G_WORLDS.map(
+    (w) =>
+      `<button type="button" class="chip${Math.abs(state.g - w.g) < 0.15 ? " active" : ""}" data-g-world="${w.id}">${w.label} ${w.g}</button>`,
+  ).join("");
   return `
-    <div class="control-head"><span>Dam datum</span></div>
+    <div class="control-head"><span>Dam datum & g</span></div>
     <div class="presets" role="group" aria-label="Reference height presets">
       <button type="button" class="chip" data-dam-href="0">River base h₀ = 0</button>
       <button type="button" class="chip" data-dam-href="15">Mid-dam</button>
       <button type="button" class="chip" data-dam-href="surface">Reservoir surface</button>
     </div>
+    <div class="presets" role="group" aria-label="Gravitational field">${worlds}</div>
     <button type="button" class="btn" id="dam-pin">Pin config A</button>
   `;
 }

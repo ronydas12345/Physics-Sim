@@ -488,7 +488,7 @@ export const platformLearningTutorials = [
     },
     interface: {
       title: "Find the force controls",
-      instruction: "Add or change a force, then read the FBD and the net-force panel.",
+      instruction: "Switch VEX Clawbot, Maglev Train, and Gym Mats. They are reskins of the same force list and FBD.",
       explanation: "Play is available when you want motion. The FBD is readable at rest.",
       highlight: "force-controls",
     },
@@ -578,9 +578,9 @@ export const platformLearningTutorials = [
     },
     interface: {
       title: "Find the pair panel",
-      instruction: "The interaction force and the two masses sit under the stage. Play runs both objects.",
-      explanation: "Each object’s FBD shows only the force on that object.",
-      highlight: "force-pair-panel",
+      instruction: "Pick Coupler Tow-Bar Test, Orbital Mass & Lander Pair, or Dock-Fender Impact Rig. Classic keeps Custom Interaction editing. The pair and both masses sit under the stage.",
+      explanation: "Each object’s FBD shows only the force on that object. Planet chips retint the bay without unlocking the pair.",
+      highlight: "visual-mode-host",
     },
     action: {
       title: "Play the pair",
@@ -1452,6 +1452,96 @@ export const platformLearningTutorials = [
       instruction: "When you are ready, open Compare systems and adjust variables until Ug = Us.",
       explanation: "Different (m, h) and (k, x) pairs can store the same joules. Equal energy is not equal force.",
       highlight: "environment-selector",
+    },
+  }),
+
+  adaptiveTutorial({
+    id: "3-4-conservation-energy",
+    simulationId: "3-4",
+    title: "Conservation of energy",
+    objectives: [
+      "Track KE, Ug, and Us as they trade.",
+      "Account for friction and damping as Eth.",
+      "Keep E_total = KE + Ug + Us + Eth constant.",
+    ],
+    adapter: simulationAdapter({
+      simulationId: "3-4",
+      controls: ["btn-play", "mass-input", "height-input", "mu-input", "k-input"],
+      measurements: ["KE", "Ug", "Us", "Eth", "Etotal"],
+      events: ["play", "variable", "reset"],
+    }),
+    intro: {
+      title: "What this lab investigates",
+      instruction: "Mechanical energy trades among KE, Ug, and Us. Thermal energy Eth keeps the books when friction or damping acts.",
+      explanation: "The total is never a caption. It is the sum of the live energies.",
+      highlight: "scene",
+    },
+    interface: {
+      title: "Find the three scenarios",
+      instruction: "Switch Coaster Crest, Spacesuit Swing, and Orbital Carrier Catapult. They are reskins of the same conservation identities.",
+      explanation: "μk and damping fill Eth. Frictionless runs return height or keep Eth at 0.",
+      highlight: "scenario-selector",
+    },
+    action: {
+      title: "Release the object",
+      instruction: "Press Play on a frictionless crest and watch Ug become KE.",
+      explanation: "At the bottom, height is gone and speed is largest.",
+      highlight: "play",
+      requiredAction: "play",
+      hints: playHints("Play"),
+      supportTitle: "Read the inspector",
+      supportInstruction: "KE, Ug, Us, Eth, and E_total update from the solver.",
+      supportExplanation: "If E_mech fell, Eth rose by the same amount.",
+    },
+    observe: {
+      title: "Read the four energies",
+      instruction: "Compare the stacked bar with the live equation.",
+      explanation: "E_total = KE + Ug + Us + Eth. The conservation indicator watches drift from E₀.",
+      highlight: "energy-meter",
+    },
+    check: {
+      title: "A frictionless drop",
+      instruction: "A cart starts from rest at height h with μk = 0. At the bottom, KE equals",
+      explanation: "Ug became KE. mgh = ½mv².",
+      highlight: "equation-display",
+      question: {
+        prompt: "A cart starts from rest at height h with μk = 0. At the bottom, KE equals",
+        options: [
+          { id: "mgh", label: "mgh, the lost Ug", correct: true },
+          { id: "half", label: "½ mgh" },
+          { id: "zero", label: "0, because energy was destroyed" },
+        ],
+        feedbackCorrect: "Mechanical energy is conserved, so KE = mgh at h = 0.",
+        feedbackWrong: "With μk = 0 there is no Eth. Lost Ug is the KE.",
+      },
+      hints: ["Eth stays 0 when μk = 0.", "E_mech = KE + Ug.", "At the bottom Ug = 0 if href = 0."],
+    },
+    support: {
+      title: "Where friction goes",
+      instruction: "Nonzero μk does not delete joules. It fills Eth = fk d.",
+      explanation: "The far-side apex is lower because E_mech is smaller, not because E_total broke.",
+      highlight: "mu-control",
+    },
+    retry: {
+      title: "Spring on ice",
+      instruction: "Us = ½kx² launches a sled with μk = 0. After x = 0, KE is",
+      explanation: "The stored elastic energy becomes kinetic energy.",
+      question: {
+        prompt: "A sled leaves a spring that stored 9.0 J on ice. KE just after launch is",
+        options: [
+          { id: "nine", label: "9.0 J", correct: true },
+          { id: "zero", label: "0 J, because the spring is gone" },
+          { id: "half", label: "4.5 J" },
+        ],
+        feedbackCorrect: "Us became KE. Ice means Eth stays 0.",
+        feedbackWrong: "With μk = 0 the launch energy is still mechanical.",
+      },
+    },
+    extension: {
+      title: "Include Eth",
+      instruction: "When you are ready, run Arrestor bed and confirm E_total still matches E₀ after the sled stops.",
+      explanation: "ΔEth = fk d. The total includes that thermal pile.",
+      highlight: "energy-meter",
     },
   }),
 ];

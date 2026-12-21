@@ -210,6 +210,47 @@ export function blitCachedLayer(ctx, buf, dx, opacity = 1) {
 }
 
 /**
+ * Positive-modulo wrap for a looping tile.
+ * `offsetX` is camera travel * layer factor; blit starts at `x = -ox`.
+ */
+export function wrapTileOffset(offsetX, tileW) {
+  const w = Math.max(1, Number(tileW) || 1);
+  const x = Number(offsetX) || 0;
+  return ((x % w) + w) % w;
+}
+
+/** Fixed-width looping tile. Rebuilds when tile size, dpr, or key change. */
+export function ensureLoopTile(cache, slot, view, { tileW, tileH, key } = {}, paint) {
+  if (!cache || !view) return null;
+  const dpr = view.dpr || 1;
+  const w = Math.max(1, Math.round(Number(tileW) || 0));
+  const h = Math.max(1, Math.round(Number(tileH) || 0));
+  if (w < 2 || h < 2) return null;
+  const cacheKey = [slot, w, h, dpr.toFixed(2), key || ""].join("|");
+  let buf = cache.slots[slot];
+  if (buf && buf.key === cacheKey) return buf;
+  const canvas = tryLayerBuffer(w * dpr, h * dpr);
+  if (!canvas) return null;
+  const bctx = canvas.getContext("2d");
+  bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  bctx.clearRect(0, 0, w, h);
+  paint(bctx, w, h);
+  buf = { key: cacheKey, canvas, cssW: w, cssH: h };
+  cache.slots[slot] = buf;
+  return buf;
+}
+
+export function blitLoopingTiles(ctx, buf, { offsetX = 0, canvasW = 0, destY = 0, destH } = {}) {
+  if (!buf?.canvas) return;
+  const tileW = buf.cssW;
+  const tileH = destH ?? buf.cssH;
+  const ox = wrapTileOffset(offsetX, tileW);
+  for (let x = -ox; x < canvasW; x += tileW) {
+    ctx.drawImage(buf.canvas, x, destY, tileW, tileH);
+  }
+}
+
+/**
  * Blur far/mid planes once into an OffscreenCanvas, then blit.
  * Falls back to an unblurred live paint when a buffer cannot be created.
  */

@@ -42,6 +42,15 @@ import {
   teacherReport,
 } from "/lib/potential.js";
 import { bindVisualModeBar, loadVisualPrefs, saveVisualPrefs, visualModeMarkup } from "../scenarios-potential/visual-mode.js";
+import {
+  hushPotentialSceneAudio,
+  playPotentialSceneSound,
+  setPotentialSceneAmbience,
+  setPotentialSceneMuted,
+  setPotentialSceneVolume,
+  syncPotentialSceneAudio,
+  unlockPotentialSceneAudio,
+} from "../scenarios-potential/audio.js";
 import { createCaveScene } from "../scenarios-potential/cave.js";
 import { createSlingshotScene } from "../scenarios-potential/slingshot.js";
 import { createDamScene } from "../scenarios-potential/dam.js";
@@ -66,6 +75,8 @@ import {
   bindChallenge,
   bindDownload,
   bindFullscreen,
+  canvasLocalPoint,
+  bindSceneHudRedraw,
   bindIdentityToggle,
   bindLabTabs,
   bindResetButtons,
@@ -702,6 +713,8 @@ export function mountPotentialEnergy(root) {
     /* ignore */
   }
   if (visualHost) visualHost.innerHTML = visualModeMarkup(visualPrefs);
+  setPotentialSceneMuted(visualPrefs.muted);
+  setPotentialSceneVolume(visualPrefs.volume);
 
   const scenes = {
     cave: createCaveScene(),
@@ -888,6 +901,9 @@ export function mountPotentialEnergy(root) {
     },
     describeCard,
     describeFeedback,
+    onGrade(ok) {
+      playPotentialSceneSound(ok ? "grade-ok" : "grade-miss");
+    },
   });
 
   function readNumber(input, fallback) {
@@ -1119,6 +1135,8 @@ export function mountPotentialEnergy(root) {
         ? `${sceneId()} scene showing stored potential energy`
         : "Object on a platform or spring with stored potential energy",
     );
+    if (on && !visualPrefs.muted) setPotentialSceneAmbience(sceneId());
+    else setPotentialSceneAmbience("");
   }
 
   function applyScenario(id) {
@@ -1152,6 +1170,11 @@ export function mountPotentialEnergy(root) {
     if (visualPrefs.mode === "story") {
       drawPill(ctx, view.cssW / 2, view.cssH - 52, STORY_CAPTION[sceneId()], { dark: true, align: "center" });
     }
+    const flying = Boolean(scenes.slingshot.local.release || scenes.slingshot.local.fly);
+    syncPotentialSceneAudio(sceneId(), {
+      live,
+      playing: sceneId() === "dam" || flying || running,
+    });
   }
 
   function paint() {
@@ -1241,6 +1264,7 @@ export function mountPotentialEnergy(root) {
 
   function play() {
     if (running) return;
+    unlockPotentialSceneAudio();
     if (state.done || state.time >= (state.duration || SCAN_DURATION) - 1e-9) state = resetState(state);
     running = true;
     lastStamp = 0;
@@ -1272,6 +1296,7 @@ export function mountPotentialEnergy(root) {
     },
   });
   const unbindFullscreen = bindFullscreen(root.querySelector("#btn-fullscreen"));
+  const unbindHud = bindSceneHudRedraw(paint);
   const unbindTutorial = bindTutorial(root, { simulationId: "3-3" });
 
   const onKey = (event) => {
@@ -1445,11 +1470,15 @@ export function mountPotentialEnergy(root) {
       paint();
     }
     if (release) {
+      unlockPotentialSceneAudio();
+      playPotentialSceneSound("twang");
       scenes.slingshot.startRelease(liveState(state));
       startSceneLoop();
       paint();
     }
     if (pin) {
+      unlockPotentialSceneAudio();
+      playPotentialSceneSound("splash");
       scenes.dam.pinConfig(liveState(state));
       paint();
     }
@@ -1465,8 +1494,7 @@ export function mountPotentialEnergy(root) {
   });
 
   function cssPoint(event) {
-    const rect = canvas.getBoundingClientRect();
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    return canvasLocalPoint(event, canvas);
   }
 
   function onPointerDown(event) {
@@ -1530,7 +1558,10 @@ export function mountPotentialEnergy(root) {
   canvas.addEventListener("pointerup", onPointerUp);
   canvas.addEventListener("pointercancel", onPointerUp);
 
-  function applyVisualMode() {
+  function applyVisualMode(prefs) {
+    unlockPotentialSceneAudio();
+    setPotentialSceneMuted(prefs.muted);
+    setPotentialSceneVolume(prefs.volume);
     const nextId = illustrated() ? sceneId() : "classic";
     if (nextId !== lastAppliedScenario) {
       stopLoop();
@@ -1539,10 +1570,14 @@ export function mountPotentialEnergy(root) {
         applyExperiment(state, "mass-ug");
         lastAppliedScenario = "classic";
         renderExtras();
+        syncPotentialSceneAudio("", { playing: false });
       }
     }
     if (illustrated()) startSceneLoop();
-    else stopSceneLoop();
+    else {
+      stopSceneLoop();
+      syncPotentialSceneAudio("", { playing: false });
+    }
     paint();
   }
 
@@ -1554,6 +1589,7 @@ export function mountPotentialEnergy(root) {
   }
 
   window.addEventListener("keydown", onKey);
+  window.addEventListener("pointerdown", () => unlockPotentialSceneAudio(), { once: true });
   const onResize = () => paint();
   window.addEventListener("resize", onResize);
   if (illustrated()) startSceneLoop();
@@ -1562,6 +1598,7 @@ export function mountPotentialEnergy(root) {
   return () => {
     stopLoop();
     stopSceneLoop();
+    hushPotentialSceneAudio();
     canvas.removeEventListener("pointerdown", onPointerDown);
     canvas.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("pointerup", onPointerUp);
@@ -1569,6 +1606,7 @@ export function mountPotentialEnergy(root) {
     window.removeEventListener("keydown", onKey);
     window.removeEventListener("resize", onResize);
     unbindFullscreen();
+    unbindHud();
     unbindTutorial();
   };
 }

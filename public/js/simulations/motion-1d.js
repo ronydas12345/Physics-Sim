@@ -26,6 +26,8 @@ import {
   bindChallenge,
   bindDownload,
   bindFullscreen,
+  canvasLocalPoint,
+  bindSceneHudRedraw,
   bindIdentityToggle,
   bindLabTabs,
   bindResetButtons,
@@ -767,10 +769,9 @@ export function mountMotion1D(root) {
     dragging = true;
     canvas.style.cursor = "grabbing";
     canvas.setPointerCapture(event.pointerId);
-    const rect = canvas.getBoundingClientRect();
     const mapper = illustrated() ? sceneXToWorld : xToWorld;
     applyMotion({
-      initialPosition: mapper(event.clientX - rect.left, view),
+      initialPosition: mapper(canvasLocalPoint(event, canvas).x, view),
       initialVelocity: state.initialVelocity,
       acceleration: state.acceleration,
       duration: state.duration,
@@ -778,10 +779,9 @@ export function mountMotion1D(root) {
   };
   const onPointerMove = (event) => {
     if (!dragging || !view) return;
-    const rect = canvas.getBoundingClientRect();
     const mapper = illustrated() ? sceneXToWorld : xToWorld;
     applyMotion({
-      initialPosition: mapper(event.clientX - rect.left, view),
+      initialPosition: mapper(canvasLocalPoint(event, canvas).x, view),
       initialVelocity: state.initialVelocity,
       acceleration: state.acceleration,
       duration: state.duration,
@@ -821,6 +821,7 @@ export function mountMotion1D(root) {
     },
   });
   const unbindFullscreen = bindFullscreen(root.querySelector("#btn-fullscreen"));
+  const unbindHud = bindSceneHudRedraw(paint);
   const unbindTutorial = bindTutorial(root, { simulationId: "1-2", bus: labBus });
   const unbindVn = bindVnLab(root, { bus: labBus, story: motion1dBriefingStory });
 
@@ -982,6 +983,7 @@ export function mountMotion1D(root) {
     hushMotionSceneAudio();
     download.destroy();
     unbindFullscreen?.();
+    unbindHud?.();
     unbindTutorial?.();
     unbindVn?.();
     resize.disconnect();

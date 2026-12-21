@@ -186,6 +186,7 @@ function isPrimaryControl(el) {
   if (!el?.classList) return false;
   if (
     el.id === "scenario-selector" ||
+    el.id === "scenario-extras" ||
     el.id === "environment-selector" ||
     el.id === "relationship-investigation" ||
     el.id === "force-controls"
@@ -224,7 +225,19 @@ function syncSceneHudButton(button, on) {
   button.setAttribute("aria-label", label);
 }
 
+function wrapStageCanvases(root) {
+  root.querySelectorAll?.(".stage").forEach((stage) => {
+    const canvas = stage.querySelector(":scope > canvas");
+    if (!canvas) return;
+    const slot = document.createElement("div");
+    slot.className = "stage-fs-slot";
+    canvas.replaceWith(slot);
+    slot.appendChild(canvas);
+  });
+}
+
 function enhanceStageTools(root) {
+  wrapStageCanvases(root);
   let created = false;
   root.querySelectorAll?.(".stage").forEach((stage) => {
     if (stage.querySelector(":scope > .stage-tools")) return;
@@ -245,6 +258,39 @@ function enhanceStageTools(root) {
   return created;
 }
 
+export function setStagePlaying(on, root = document) {
+  const playing = Boolean(on);
+  root.querySelectorAll?.(".stage-tools").forEach((el) => {
+    el.hidden = playing;
+  });
+  root.querySelectorAll?.(".stage").forEach((stage) => {
+    stage.classList.toggle("is-playing", playing);
+  });
+}
+
+function labPlaybackPlaying(root) {
+  if (root.querySelector("#btn-launch") && !root.querySelector("#btn-play")) return null;
+  const pause = root.querySelector("#btn-pause");
+  if (pause) return !pause.disabled;
+  const play = root.querySelector("#btn-play");
+  return play ? play.disabled : false;
+}
+
+function bindStageToolsPlayback(root) {
+  if (labPlaybackPlaying(root) === null) return;
+  const sync = () => {
+    const playing = labPlaybackPlaying(root);
+    if (playing === null) return;
+    setStagePlaying(playing, root);
+  };
+  const observer = new MutationObserver(sync);
+  [root.querySelector("#btn-play"), root.querySelector("#btn-pause")].filter(Boolean).forEach((el) => {
+    observer.observe(el, { attributes: true, attributeFilter: ["disabled"] });
+  });
+  root.querySelector(".transport")?.addEventListener("click", () => requestAnimationFrame(sync));
+  sync();
+}
+
 export function enhanceLabUi(root = document) {
   if (!root?.querySelectorAll) return;
   enhanceControlPanel(root);
@@ -252,6 +298,7 @@ export function enhanceLabUi(root = document) {
     setSceneHudOpen(false);
     root.querySelectorAll?.("#btn-scene-hud").forEach((btn) => syncSceneHudButton(btn, false));
   }
+  bindStageToolsPlayback(root);
 }
 
 export function decorateActionButtons(root = document) {
@@ -311,7 +358,8 @@ export function labTablist({ story = false } = {}) {
       ${
         story
           ? `<button type="button" class="tab" id="tab-btn-story" role="tab" aria-selected="false" aria-controls="panel-story">
-        Story
+        The Quiet Vector
+        <span class="tab-beta">Beta</span>
       </button>`
           : ""
       }
@@ -555,6 +603,16 @@ export function bindSceneHudRedraw(paint) {
   return onSceneHudChange(() => paint());
 }
 
+export function canvasLocalPoint(event, canvas) {
+  const rect = canvas.getBoundingClientRect();
+  const w = Math.max(1, canvas.clientWidth);
+  const h = Math.max(1, canvas.clientHeight);
+  return {
+    x: ((event.clientX - rect.left) / Math.max(rect.width, 1e-6)) * w,
+    y: ((event.clientY - rect.top) / Math.max(rect.height, 1e-6)) * h,
+  };
+}
+
 export function bindFullscreen(button, root = document) {
   const shell = button?.closest?.(".sim-shell") || root.querySelector?.(".sim-shell") || document.querySelector?.(".sim-shell");
   const stage = shell?.querySelector?.(".stage");
@@ -576,7 +634,58 @@ export function bindFullscreen(button, root = document) {
     return el === target || el.contains?.(target) || target.contains?.(el);
   }
 
+  function sceneCanvas() {
+    return stage?.querySelector?.(".stage-fs-slot canvas, :scope > canvas, canvas") || null;
+  }
+
+  function lockSceneSize(scale) {
+    if (!stage) return;
+    const w = Number(stage.dataset.fsBaseW);
+    const h = Number(stage.dataset.fsBaseH);
+    if (!w || !h) return;
+    stage.style.setProperty("--fs-canvas-w", `${w}px`);
+    stage.style.setProperty("--fs-canvas-h", `${h}px`);
+    if (Number.isFinite(scale) && scale > 0) stage.style.setProperty("--fs-scale", String(scale));
+  }
+
+  function captureSceneSize() {
+    if (!stage || stage.dataset.fsBaseW) return;
+    const canvas = sceneCanvas();
+    if (!canvas) return;
+    const w = Math.round(canvas.clientWidth);
+    const h = Math.round(canvas.clientHeight);
+    if (w < 2 || h < 2) return;
+    stage.dataset.fsBaseW = String(w);
+    stage.dataset.fsBaseH = String(h);
+    lockSceneSize(1);
+  }
+
+  function clearSceneSize() {
+    if (!stage) return;
+    delete stage.dataset.fsBaseW;
+    delete stage.dataset.fsBaseH;
+    stage.style.removeProperty("--fs-canvas-w");
+    stage.style.removeProperty("--fs-canvas-h");
+    stage.style.removeProperty("--fs-scale");
+  }
+
+  function fitSceneSize() {
+    if (!stage || !isOn()) return;
+    captureSceneSize();
+    const w = Number(stage.dataset.fsBaseW);
+    const h = Number(stage.dataset.fsBaseH);
+    if (!w || !h) return;
+    const slot = stage.querySelector(".stage-fs-slot");
+    const transport = stage.querySelector(".transport");
+    const boxW = slot?.clientWidth || stage.clientWidth || window.innerWidth;
+    const boxH =
+      slot?.clientHeight ||
+      Math.max(1, (stage.clientHeight || window.innerHeight) - (transport?.offsetHeight || 0));
+    lockSceneSize(Math.max(0.01, Math.min(boxW / w, boxH / h)));
+  }
+
   function enter() {
+    captureSceneSize();
     const req = target.requestFullscreen || target.webkitRequestFullscreen;
     try {
       const pending = req?.call(target);
@@ -603,8 +712,17 @@ export function bindFullscreen(button, root = document) {
       btn.setAttribute("aria-label", label);
     });
     target.classList.toggle("is-fullscreen", on);
+    stage?.classList.toggle("is-fullscreen", on);
     document.body?.classList.toggle("is-fullscreen", on);
-    window.dispatchEvent(new Event("resize"));
+    if (on) {
+      requestAnimationFrame(() => {
+        fitSceneSize();
+        window.dispatchEvent(new Event("resize"));
+      });
+    } else {
+      clearSceneSize();
+      window.dispatchEvent(new Event("resize"));
+    }
   }
 
   function onClick(event) {
@@ -615,18 +733,26 @@ export function bindFullscreen(button, root = document) {
     else enter();
   }
 
+  function onViewport() {
+    if (isOn()) fitSceneSize();
+  }
+
   const clickRoot = shell || button?.parentElement || document;
   clickRoot.addEventListener("click", onClick);
   document.addEventListener("fullscreenchange", sync);
   document.addEventListener("webkitfullscreenchange", sync);
+  window.addEventListener("resize", onViewport);
   sync();
   return () => {
     clickRoot.removeEventListener("click", onClick);
     document.removeEventListener("fullscreenchange", sync);
     document.removeEventListener("webkitfullscreenchange", sync);
+    window.removeEventListener("resize", onViewport);
     if (!isOn()) {
       target.classList.remove("is-fullscreen");
+      stage?.classList.remove("is-fullscreen");
       document.body?.classList.remove("is-fullscreen");
+      clearSceneSize();
     }
   };
 }

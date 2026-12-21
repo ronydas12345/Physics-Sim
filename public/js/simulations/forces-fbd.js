@@ -34,6 +34,7 @@ import {
   bindChallenge,
   bindDownload,
   bindFullscreen,
+  bindSceneHudRedraw,
   bindIdentityToggle,
   bindLabTabs,
   bindResetButtons,
@@ -43,6 +44,15 @@ import {
 import { bindTutorial } from "../platform/tutorial.js";
 import { themeCanvas } from "../platform/theme.js";
 import { CAMERA, cameraRange, cameraScale } from "/lib/camera.js";
+import { createClawbotScene } from "../scenarios-fbd/clawbot.js";
+import { createMaglevScene } from "../scenarios-fbd/maglev.js";
+import { createGymScene } from "../scenarios-fbd/gym.js";
+import {
+  PERSONIFIED_SCENARIOS,
+  bindVisualModeBar,
+  loadVisualPrefs,
+  visualModeMarkup,
+} from "../scenarios-fbd/visual-mode.js";
 
 const FORCE_COLOR = {
   gravity: "#c45c26",
@@ -473,6 +483,14 @@ function forceRow(force) {
 
 export function mountForcesFbd(root) {
   const canvas = root.querySelector("#axis-canvas");
+  const visualHost = root.querySelector("#visual-mode-host");
+  const visualPrefs = loadVisualPrefs();
+  if (visualHost) visualHost.innerHTML = visualModeMarkup(visualPrefs);
+  const scenes = {
+    clawbot: createClawbotScene(),
+    maglev: createMaglevScene(),
+    gym: createGymScene(),
+  };
   const fbd = root.querySelector("#fbd-canvas");
   const diagram = root.querySelector("#diagram-canvas");
   const graphXt = root.querySelector("#graph-xt");
@@ -683,6 +701,8 @@ export function mountForcesFbd(root) {
       if (en && document.activeElement !== en) en.checked = force.enabled;
       if (mag && document.activeElement !== mag) mag.value = String(force.magnitude);
       if (dir && document.activeElement !== dir) dir.value = String(force.direction);
+      const src = row.querySelector("td.muted");
+      if (src) src.textContent = force.source;
     });
   }
 
@@ -733,10 +753,33 @@ export function mountForcesFbd(root) {
     syncForceTable();
   }
 
+  function illustrated() {
+    return visualPrefs.mode === "scenario";
+  }
+
+  function sceneId() {
+    return scenes[visualPrefs.scenario] ? visualPrefs.scenario : "clawbot";
+  }
+
   function paint() {
-    const scene = sceneForGravity({ planetId, backgroundsOn: planetBackgrounds });
     const extra = state.environment === "hanging" ? HANG_CAMERA_EXTRA : CAMERA_EXTRA;
-    renderScene(canvas, state, scene, camera?.options(extra) || { mode: CAMERA.ORIGIN, ...extra });
+    const cameraOpts = camera?.options(extra) || { mode: CAMERA.ORIGIN, ...extra };
+    if (illustrated()) {
+      const live = liveState(state);
+      const view = worldView(canvas, state, live, cameraOpts);
+      view.camera = {
+        mode: camera?.mode || CAMERA.ORIGIN,
+        parallaxX: camera?.mode === CAMERA.FOLLOW ? view.boxX - view.cssW / 2 : 0,
+      };
+      const snap = { ...snapshot(state), planetId: planetId || "custom" };
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+      ctx.clearRect(0, 0, view.cssW, view.cssH);
+      scenes[sceneId()].draw(ctx, view, { state, live, snap });
+    } else {
+      const scene = sceneForGravity({ planetId, backgroundsOn: planetBackgrounds });
+      renderScene(canvas, state, scene, cameraOpts);
+    }
     renderFbd(fbd, state);
     renderDiagram(diagram, state);
     const snap = snapshot(state);
@@ -871,6 +914,7 @@ export function mountForcesFbd(root) {
     },
   });
   const unbindFullscreen = bindFullscreen(root.querySelector("#btn-fullscreen"));
+  const unbindHud = bindSceneHudRedraw(paint);
   const unbindTutorial = bindTutorial(root, { simulationId: "2-2" });
 
   const onKey = (event) => {
@@ -952,6 +996,17 @@ export function mountForcesFbd(root) {
     state.dynamicMode = event.target.checked;
     state = resetState(state);
     paint();
+  });
+  bindVisualModeBar(root, {
+    prefs: visualPrefs,
+    onChange(prefs) {
+      const item = PERSONIFIED_SCENARIOS.find((row) => row.id === prefs.scenario);
+      if (prefs.mode === "scenario" && item?.physics && state.scenario !== item.physics) {
+        applyScenario({ scenario: item.physics });
+        return;
+      }
+      paint();
+    },
   });
   camera = bindCameraMode(root, {
     objectCount: 1,
@@ -1035,12 +1090,19 @@ export function mountForcesFbd(root) {
   resize.observe(graphHeight);
   trials.render(trialBody);
   download.sync();
+  if (visualPrefs.mode === "scenario") {
+    const item = PERSONIFIED_SCENARIOS.find((row) => row.id === visualPrefs.scenario);
+    if (item?.physics && state.scenario !== item.physics) {
+      applyScenario({ scenario: item.physics });
+    }
+  }
   paint();
 
   return () => {
     stopLoop();
     download.destroy();
     unbindFullscreen?.();
+    unbindHud?.();
     unbindTutorial?.();
     resize.disconnect();
     window.removeEventListener("keydown", onKey);

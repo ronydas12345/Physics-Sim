@@ -252,7 +252,7 @@ export function aboutPage() {
         </p>
         <h2>Shared tools</h2>
         <p>
-          <strong>Appearance</strong> in the header switches beige paper, a cooler light theme, dark mode, or high contrast.
+          The color menu in the header switches beige paper, a cooler light theme, dark mode, or high contrast.
           The choice is saved in this browser and applies on every page, including tutorials.
         </p>
         <p>
@@ -326,7 +326,7 @@ export function aboutPage() {
         )}
         ${faqItem(
           "Can I change how the site looks?",
-          "Use Appearance in the header. Beige is the paper classroom look. Light is cooler gray. Dark is for dim rooms. High contrast uses thick borders and no decorative texture. The setting is stored in this browser only.",
+          "Use the color menu in the header. Beige is the paper classroom look. Light is cooler gray. Dark is for dim rooms. High contrast uses thick borders and no decorative texture. The setting is stored in this browser only.",
         )}
         ${faqItem(
           "Why are later units listed if I cannot open them?",
@@ -1741,6 +1741,7 @@ export function sim22Page() {
       </header>
 
       ${labTablist()}
+      <div id="visual-mode-host"></div>
 
       <div id="panel-lab" role="tabpanel" aria-labelledby="tab-btn-lab">
         <div class="workspace">
@@ -1962,6 +1963,7 @@ export function sim23Page() {
       </header>
 
       ${labTablist()}
+      <div id="visual-mode-host"></div>
 
       <div id="panel-lab" role="tabpanel" aria-labelledby="tab-btn-lab">
         <div class="workspace">
@@ -1997,6 +1999,10 @@ export function sim23Page() {
                 </div>
               </div>
               <div class="control">
+                <div class="control-head"><span>Gravity field</span></div>
+                ${planetPresetControls()}
+              </div>
+              <div class="control">
                 <div class="control-head"><span>Playback speed</span></div>
                 <div class="presets" role="group" aria-label="Playback speed">
                   <button type="button" class="chip" data-speed="0.25">0.25×</button>
@@ -2006,10 +2012,11 @@ export function sim23Page() {
                   <button type="button" class="chip" data-speed="4">4×</button>
                 </div>
               </div>
-              ${cameraModeControls(2)}
+              ${cameraModeControls(1)}
               <div class="nudge-row motion-inputs">
                 <label class="pos-input">m<sub>A</sub><input id="mass-a" type="number" min="0.1" max="100" step="0.1" value="5" aria-label="Mass of object A in kilograms" /><span>kg</span></label>
                 <label class="pos-input">m<sub>B</sub><input id="mass-b" type="number" min="0.1" max="100" step="0.1" value="5" aria-label="Mass of object B in kilograms" /><span>kg</span></label>
+                <label class="pos-input">g<input id="g-input" type="number" min="0.1" max="30" step="0.1" value="9.8" aria-label="Gravitational field strength in meters per second squared" /><span>m/s²</span></label>
                 <label class="pos-input">Interaction F<input id="force-input" type="number" min="0" max="200" step="0.5" value="20" aria-label="Interaction force magnitude in newtons" /><span>N</span></label>
                 <label class="pos-input">A on B
                   <select id="dir-input" aria-label="Direction of A on B">
@@ -2045,7 +2052,7 @@ export function sim23Page() {
                 <button type="button" class="btn" id="btn-add-extra">Add extra force</button>
                 <button type="button" class="btn" id="btn-clear-extra">Clear extras</button>
               </div>
-              <p class="track-help">One interaction writes both arrows. Changing F updates A on B and B on A together. They never cancel on one object: each arrow lives on a different free-body diagram. Camera: Fit objects keeps both on screen; Origin also holds x = 0; Stationary freezes the window. Motion mode is optional; equal force does not mean equal acceleration.</p>
+              <p class="track-help">One interaction writes both arrows. Changing F updates A on B and B on A together. They never cancel on one object: each arrow lives on a different free-body diagram. Camera: Origin keeps x = 0 in view; Follow tracks the pair; Stationary freezes the window. Planet chips retint the bay without breaking the pair. Motion mode is optional; equal force does not mean equal acceleration.</p>
             </div>
           </section>
 
@@ -2058,6 +2065,7 @@ export function sim23Page() {
               <p class="eq-block">F(A on B) = −F(B on A)</p>
               <dl class="metrics metrics-wide">
                 <div><dt>Time</dt><dd id="read-t">0.00 s</dd></div>
+                <div><dt>g</dt><dd id="read-g">9.80 m/s²</dd></div>
                 <div><dt>Pair difference</dt><dd id="read-diff">0.00 N</dd></div>
                 <div><dt>A on B</dt><dd id="read-faonb">20.00 N →</dd></div>
                 <div><dt>Target of A on B</dt><dd id="read-target-aonb">Object B</dd></div>
@@ -4269,7 +4277,7 @@ export function sim33Page() {
           <p class="kicker">Unit 3 · Simulation 3.3</p>
           <h1>Potential Energy</h1>
           <p class="objective">Learning objective: Gravitational potential energy is U<sub>g</sub> = mgh relative to a chosen zero. Elastic potential energy is U<sub>s</sub> = ½kx² measured from equilibrium. Potential energy is a scalar, not a force.</p>
-          <p class="sim-nav"><a href="/simulations/module-3/3-2" data-link>← 3.2</a> · <a href="/simulations/module-3" data-link>Module 3</a> · <span class="muted">3.4 coming</span></p>
+          <p class="sim-nav"><a href="/simulations/module-3/3-2" data-link>← 3.2</a> · <a href="/simulations/module-3" data-link>Module 3</a> · <a href="/simulations/module-3/3-4" data-link>3.4 →</a></p>
         </div>
         <div class="sim-toolbar">
           ${labIconToolbar()}
@@ -4406,7 +4414,7 @@ export function sim33Page() {
             <div class="conn-cards">
               <p class="conn-card">Previously: <a href="/simulations/module-3/3-1" data-link>Review 3.1</a> — work by a constant force is W = Fd cosθ. Lifting against gravity stores that work as Ug.</p>
               <p class="conn-card">Previously: <a href="/simulations/module-3/3-2" data-link>Review 3.2</a> — stretching a spring, W = ∫ kx dx, becomes Us = ½kx².</p>
-              <p class="conn-card">Next: conservation of energy (3.4, coming) lets Ug and Us convert to kinetic energy when the object is released.</p>
+              <p class="conn-card">Next: <a href="/simulations/module-3/3-4" data-link>Open 3.4</a> — conservation of energy lets Ug and Us convert to kinetic energy when the object is released. Eth keeps the books when friction or damping acts.</p>
             </div>
           </aside>
         </div>
@@ -4481,6 +4489,240 @@ export function sim33Page() {
           },
         ],
         fit: `<p>Record mass or height trials for a line, and ±x trials for a parabola. Turn on Show exact identity to overlay Ug = mg(h − href) or Us = ½kx².</p>`,
+      })}
+    </section>
+  `;
+}
+
+export function sim34Page() {
+  return `
+    <section class="sim-shell">
+      <header class="sim-header">
+        <div>
+          <p class="kicker">Unit 3 · Simulation 3.4</p>
+          <h1>Conservation of Energy</h1>
+          <p class="objective">Learning objective: Mechanical energy trades among KE, U<sub>g</sub>, and U<sub>s</sub>. Thermal energy E<sub>th</sub> accounts for friction and damping, so E<sub>total</sub> = KE + U<sub>g</sub> + U<sub>s</sub> + E<sub>th</sub> stays constant.</p>
+          <p class="sim-nav"><a href="/simulations/module-3/3-3" data-link>← 3.3</a> · <a href="/simulations/module-3" data-link>Module 3</a> · <span class="muted">3.5 coming</span></p>
+        </div>
+        <div class="sim-toolbar">
+          ${labIconToolbar()}
+        </div>
+      </header>
+
+      ${labTablist()}
+      <div id="visual-mode-host"></div>
+
+      <div id="panel-lab" role="tabpanel" aria-labelledby="tab-btn-lab">
+        <div class="workspace">
+          <section class="stage track-stage motion-stage energy-stage" aria-label="Conservation of energy scene" id="simulation-canvas">
+            <canvas id="axis-canvas" width="960" height="420" aria-label="Coaster, pendulum, or carrier catapult exchanging kinetic, potential, and thermal energy"></canvas>
+            <div class="transport" id="playback-controls">
+              <button type="button" class="btn primary" id="btn-play">Play</button>
+              <button type="button" class="btn" id="btn-pause" disabled>Pause</button>
+              <button type="button" class="btn" id="btn-step">Step +0.1 s</button>
+              <span class="transport-gap"></span>
+              <label class="switch light">
+                <input id="auto-record" type="checkbox" />
+                Auto-record
+              </label>
+              <button type="button" class="btn" id="btn-reset-run">Reset</button>
+              <button type="button" class="btn" id="btn-record">Record Trial</button>
+              <button type="button" class="btn" id="btn-clear" hidden>Clear Trials</button>
+            </div>
+            <div class="track-controls">
+              <div class="control" id="scenario-selector">
+                <div class="control-head"><span>Scenario</span></div>
+                <div class="presets" role="group" aria-label="Energy models">
+                  <button type="button" class="chip active" data-model="coaster">Coaster Crest</button>
+                  <button type="button" class="chip" data-model="pendulum">Spacesuit Swing</button>
+                  <button type="button" class="chip" data-model="sled">Orbital Carrier Catapult</button>
+                </div>
+              </div>
+              <div class="control">
+                <div class="control-head"><span>Presets</span></div>
+                <div class="presets" role="group" aria-label="Energy presets">
+                  <button type="button" class="chip" data-preset="smooth-crest">Frictionless crest</button>
+                  <button type="button" class="chip" data-preset="rough-track">Rough track</button>
+                  <button type="button" class="chip" data-preset="high-drop">High drop</button>
+                  <button type="button" class="chip" data-preset="undamped-swing">Undamped swing</button>
+                  <button type="button" class="chip" data-preset="damped-swing">Damped swing</button>
+                  <button type="button" class="chip" data-preset="ice-launch">Ice launch</button>
+                  <button type="button" class="chip" data-preset="arrestor">Arrestor bed</button>
+                </div>
+              </div>
+              <div class="control" id="environment-selector">
+                <div class="control-head"><span>Environment</span></div>
+                ${planetPresetControls()}
+              </div>
+              <div id="camera-host">${cameraModeControls(1)}</div>
+              <div class="control">
+                <div class="control-head"><span>Playback speed</span></div>
+                <div class="presets" role="group" aria-label="Playback speed">
+                  <button type="button" class="chip" data-speed="0.25">0.25×</button>
+                  <button type="button" class="chip" data-speed="0.5">0.5×</button>
+                  <button type="button" class="chip active" data-speed="1">1×</button>
+                  <button type="button" class="chip" data-speed="2">2×</button>
+                  <button type="button" class="chip" data-speed="4">4×</button>
+                </div>
+              </div>
+              <div class="nudge-row motion-inputs" id="mass-control">
+                <label class="pos-input">Mass<input id="mass-input" type="number" min="0.5" max="20" step="0.1" value="2" aria-label="Mass in kilograms" /><span>kg</span></label>
+                <label class="pos-input" id="gravity-control">g<input id="g-input" type="number" min="1" max="25" step="0.1" value="9.8" aria-label="Gravitational acceleration" /><span>m/s²</span></label>
+                <label class="pos-input" id="mu-control">μ<sub>k</sub><input id="mu-input" type="number" min="0" max="0.6" step="0.01" value="0" aria-label="Kinetic friction coefficient" /></label>
+                <label class="pos-input">Duration<input id="duration-input" type="number" min="1" max="20" step="1" value="12" aria-label="Run duration in seconds" /><span>s</span></label>
+              </div>
+              <div class="nudge-row motion-inputs" id="coaster-controls">
+                <label class="pos-input" id="height-control">Start h<input id="height-input" type="number" min="1" max="12" step="0.1" value="6" aria-label="Starting height in meters" /><span>m</span></label>
+                <label class="pos-input">Curvature<input id="curve-input" type="number" min="0.03" max="0.18" step="0.01" value="0.08" aria-label="Track curvature" /></label>
+              </div>
+              <div class="nudge-row motion-inputs" id="pendulum-controls" hidden>
+                <label class="pos-input" id="length-control">Length<input id="length-input" type="number" min="0.6" max="4" step="0.1" value="2" aria-label="Cable length in meters" /><span>m</span></label>
+                <label class="pos-input" id="angle-control">θ<sub>0</sub><input id="theta-input" type="number" min="8" max="80" step="1" value="50" aria-label="Release angle in degrees" /><span>°</span></label>
+                <label class="pos-input" id="damp-control">Damping<input id="damp-input" type="number" min="0" max="1.2" step="0.02" value="0" aria-label="Linear damping coefficient" /></label>
+              </div>
+              <div class="nudge-row motion-inputs" id="sled-controls" hidden>
+                <label class="pos-input" id="spring-constant-control">k<input id="k-input" type="number" min="20" max="400" step="5" value="120" aria-label="Spring constant in newtons per meter" /><span>N/m</span></label>
+                <label class="pos-input" id="displacement-control">x<sub>0</sub><input id="x0-input" type="number" min="-0.55" max="-0.04" step="0.01" value="-0.3" aria-label="Spring compression in meters" /><span>m</span></label>
+              </div>
+              <div class="nudge-row motion-inputs fbd-toggles">
+                <label class="switch light" id="force-vector-toggle"><input id="toggle-vectors" type="checkbox" checked /> Velocity and force arrows</label>
+                <label class="switch light" id="pie-toggle"><input id="toggle-pie" type="checkbox" /> Pie chart</label>
+              </div>
+              <p class="track-help">Play releases the object. Frictionless tracks return to the same height. Nonzero μk or damping moves energy into E<sub>th</sub>; E<sub>total</sub> still adds up. Force arrows are F<sub>x</sub>, F<sub>y</sub>, and dashed F<sub>net</sub> with its angle from +x.</p>
+            </div>
+          </section>
+
+          <aside class="rail">
+            <section class="card values-card" id="values-panel">
+              <div class="card-head">
+                <h2>Joule inspector</h2>
+                ${teacherSwitch()}
+              </div>
+              <div class="eq-status is-eq" id="eq-status" role="status">
+                <strong id="eq-label">E_TOTAL CONSERVED</strong>
+                <span id="eq-net">ΔE = 0.00 J</span>
+                <span id="eq-detail">KE + Ug + Us + Eth is constant.</span>
+              </div>
+              <div class="energy-meter" id="energy-meter" aria-label="Total mechanical plus thermal energy">
+                <div class="energy-stack" id="energy-stack">
+                  <div class="energy-seg ke" id="bar-ke"></div>
+                  <div class="energy-seg ug" id="bar-ug"></div>
+                  <div class="energy-seg us" id="bar-us"></div>
+                  <div class="energy-seg eth" id="bar-eth"></div>
+                </div>
+                <span class="energy-meter-label" id="energy-meter-label">0.00 J</span>
+              </div>
+              <div class="energy-legend">
+                <span class="swatch ke">KE</span>
+                <span class="swatch ug">U<sub>g</sub></span>
+                <span class="swatch us">U<sub>s</sub></span>
+                <span class="swatch eth">E<sub>th</sub></span>
+              </div>
+              <div id="energy-pie-wrap" hidden>
+                <canvas id="energy-pie" width="140" height="140" aria-label="Energy pie chart"></canvas>
+              </div>
+              <dl class="metrics metrics-wide" id="physics-readouts">
+                <div><dt>KE</dt><dd id="read-ke">0.00 J</dd></div>
+                <div><dt>U<sub>g</sub></dt><dd id="read-ug">0.00 J</dd></div>
+                <div><dt>U<sub>s</sub></dt><dd id="read-us">0.00 J</dd></div>
+                <div><dt>E<sub>th</sub></dt><dd id="read-eth">0.00 J</dd></div>
+                <div><dt>E<sub>mech</sub></dt><dd id="read-emech">0.00 J</dd></div>
+                <div><dt>E<sub>total</sub></dt><dd id="read-etot">0.00 J</dd></div>
+                <div><dt>h</dt><dd id="read-h">0.00 m</dd></div>
+                <div><dt>v</dt><dd id="read-v">0.00 m/s</dd></div>
+                <div><dt>m</dt><dd id="read-m">2.00 kg</dd></div>
+                <div><dt>g</dt><dd id="read-g">9.80 m/s²</dd></div>
+                <div><dt>F<sub>x</sub></dt><dd id="read-fx">0.00 N</dd></div>
+                <div><dt>F<sub>y</sub></dt><dd id="read-fy">0.00 N</dd></div>
+                <div><dt>F<sub>net</sub></dt><dd id="read-fnet">0.00 N</dd></div>
+                <div><dt>θ<sub>net</sub></dt><dd id="read-fangle">0.00°</dd></div>
+              </dl>
+              <p class="eq-block eq-live" id="equation-display">E<sub>total</sub> = KE + U<sub>g</sub> + U<sub>s</sub> + E<sub>th</sub></p>
+              <p id="debug-line" class="debug" hidden></p>
+            </section>
+
+            ${challengeCard()}
+            <p class="arena-score" id="arena-score">HOME +0 · AWAY +0</p>
+            ${theoryLink()}
+
+            <details class="why-cancel" id="law-panel">
+              <summary>Energy is accounted, not destroyed</summary>
+              <p>Friction and damping do not delete joules. They move mechanical energy into E<sub>th</sub>. The conservation indicator watches KE + U<sub>g</sub> + U<sub>s</sub> + E<sub>th</sub>.</p>
+            </details>
+
+            <div class="conn-cards">
+              <p class="conn-card">Previously: <a href="/simulations/module-3/3-1" data-link>Review 3.1</a> — W<sub>net</sub> = ΔK.</p>
+              <p class="conn-card">Previously: <a href="/simulations/module-3/3-3" data-link>Review 3.3</a> — U<sub>g</sub> = mgh and U<sub>s</sub> = ½kx² are stored energy, not forces.</p>
+              <p class="conn-card">Next: power (3.5, coming) is how fast that energy is transferred.</p>
+            </div>
+          </aside>
+        </div>
+
+        <section class="lab-bottom motion-graphs" id="graph-panel">
+          <div class="graphs">
+            <div class="graph-wrap" id="wrap-x">
+              <h2>Energy vs. time</h2>
+              <canvas id="graph-xt" width="640" height="220" aria-label="Kinetic, potential, thermal, and total energy versus time"></canvas>
+            </div>
+            <div class="graph-wrap" id="wrap-v">
+              <h2>E<sub>mech</sub> and E<sub>th</sub></h2>
+              <canvas id="graph-vt" width="640" height="220" aria-label="Mechanical energy and thermal energy versus time"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <div id="data-table">
+        ${trialSection({
+          rangeTitle: "Your Trials · E_mech vs. Eth",
+          heightTitle: "Your Trials · KE vs. h",
+          rangeCaption: "Friction and damping trade E_mech for Eth. Their sum stays near E₀.",
+          heightCaption: "On a frictionless drop, KE rises as h falls. Record turning points and bottoms.",
+          columns: ["Trial", "model", "t", "m", "KE", "Ug", "Us", "Eth", "E", "h", "v"],
+          emptyCols: 11,
+        })}
+        </div>
+      </div>
+
+      ${theoryPage({
+        title: "Energy changes form. The total is the books.",
+        lead: "A frictionless coaster returns to its start height because Ug became KE and then Ug again. Rough track or damping fills Eth so the mechanical leftover is smaller — not missing.",
+        cards: [
+          {
+            title: "Mechanical energy can trade",
+            anim: "energy-trade",
+            caption: `${S.k()} and ${S.u("U")}<sub>g</sub> swap on a smooth track. At the bottom, height is gone and speed is largest.`,
+            eq: eqLines(`${S.k()} + ${S.u("U")}<sub>g</sub> + ${S.u("U")}<sub>s</sub> = E<sub>mech</sub>`),
+            vars: [
+              eqVar("k", "KE", "kinetic energy ½mv²", "J"),
+              eqVar("u", "U", "gravitational or elastic potential energy", "J"),
+            ],
+            derive: DERIVES.energyConservation,
+          },
+          {
+            title: "Dissipation is still energy",
+            anim: "eth-friction",
+            caption: `Kinetic friction does ${S.w("W")} = −μ<sub>k</sub> N d. That work appears as ${S.u("E")}<sub>th</sub>, so the total still adds up.`,
+            eq: eqLines(`Δ${S.u("E")}<sub>th</sub> = μ<sub>k</sub> N d`, `${S.k()} + ${S.u("U")} + ${S.u("E")}<sub>th</sub> = E<sub>total</sub>`),
+            vars: [
+              eqVar("u", "Eth", "thermal energy accumulated by dissipation", "J"),
+              eqVar("w", "fk d", "work against kinetic friction", "J"),
+            ],
+            derive: DERIVES.ethFkD,
+          },
+        ],
+        graphs: [
+          {
+            id: "etotal-vs-t",
+            title: "E_total vs. t",
+            caption: "Including Eth, the total is a horizontal line even while KE and Ug trade.",
+          },
+          {
+            id: "ke-vs-ug",
+            title: "KE vs. Ug (frictionless drop)",
+            caption: "On a frictionless drop KE + Ug is constant, so the plot is a falling line.",
+          },
+        ],
+        fit: `<p>Record a frictionless run and a rough run. E_total vs t should stay flat. E_mech vs Eth should fall along E₀ − Eth.</p>`,
       })}
     </section>
   `;

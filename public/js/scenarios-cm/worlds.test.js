@@ -8,6 +8,7 @@ import {
   MASS_SCALE_MAX,
   MASS_SCALE_MIN,
   RULER,
+  SKINS,
   STANCHIONS,
   TELEMETRY,
   TELEMETRY_RIGHT,
@@ -48,7 +49,7 @@ test("ruler is −20 to +20 with majors every 5", () => {
   assert.deepEqual([...STANCHIONS], [-20, -10, 0, 10, 20]);
 });
 
-test("mass scale clamps to 0.82x–1.35x and CM radius stays 12", () => {
+test("mass scale clamps to 0.85x–1.30x and CM radius stays 12", () => {
   assert.equal(massScale(MASS_SCALE_MIN ** 2 * 2), MASS_SCALE_MIN);
   assert.ok(massScale(0.1) >= MASS_SCALE_MIN);
   assert.ok(massScale(20) <= MASS_SCALE_MAX);
@@ -88,4 +89,22 @@ test("telemetry keep-out is 16..245 × 14..185", () => {
   assert.equal(TELEMETRY.y, 14);
   assert.equal(TELEMETRY_RIGHT, 245);
   assert.equal(TELEMETRY.maxY, 185);
+});
+
+test("2.1 skins are booster, skatepark, and regatta with fixed CM diamonds", () => {
+  assert.deepEqual(Object.keys(SKINS), ["booster", "skatepark", "regatta"]);
+  assert.equal(SKINS.booster.system.kind, "caps");
+  assert.equal(SKINS.skatepark.system.kind, "dash");
+  assert.equal(SKINS.skatepark.system.tag.kind, "pill");
+  assert.equal(SKINS.skatepark.system.tag.color, "#5eead4");
+  assert.equal(SKINS.regatta.system.kind, "solid");
+  assert.equal(SKINS.regatta.system.tag.color, "#dbeafe");
+  assert.equal(SKINS.regatta.cmStrokeW, 2);
+  for (const skin of Object.values(SKINS)) {
+    assert.equal(skin.dropTick, true);
+  }
+  assert.equal(SKINS.booster.cm, "#c4b5fd");
+  assert.equal(SKINS.skatepark.cm, "#fef3c7");
+  assert.equal(SKINS.regatta.cm, "#0f172a");
+  assert.equal(SKINS.regatta.cmStroke, "#fde047");
 });

@@ -25,7 +25,6 @@ export function renderHeader(pathname = currentPath()) {
             ${navLink("/about", "Help", pathname)}
           </nav>
           <label class="theme-picker">
-            <span>Appearance</span>
             <select id="theme-select" aria-label="Color appearance">
               ${THEMES.map((theme) => `<option value="${theme.id}">${theme.label}</option>`).join("")}
             </select>

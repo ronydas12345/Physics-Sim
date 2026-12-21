@@ -21,40 +21,47 @@ function memoryStore(seed = {}) {
   };
 }
 
-test("default visual mode is scenario Lab Rail", () => {
+test("default visual mode is scenario Booster Separation", () => {
   const prefs = loadVisualPrefs(memoryStore());
   assert.equal(prefs.mode, "scenario");
-  assert.equal(prefs.scenario, "rail");
+  assert.equal(prefs.scenario, "booster");
 });
 
-test("ready reskins are Lab Rail, Transit Line, and Dark Telemetry", () => {
+test("ready reskins are Booster Separation, Skatepark Grind, and Crew Regatta", () => {
   const ids = PERSONIFIED_SCENARIOS.map((item) => item.id);
-  assert.deepEqual(ids, ["rail", "transit", "telemetry"]);
+  assert.deepEqual(ids, ["booster", "skatepark", "regatta"]);
   assert.equal(PERSONIFIED_SCENARIOS.every((item) => item.ready), true);
 });
 
 test("2.1 visual prefs use a dedicated storage key", () => {
   assert.equal(VISUAL_MODE_KEY, "ap1-visual-mode:2-1");
   const store = memoryStore();
-  saveVisualPrefs({ mode: "classic", scenario: "transit", muted: true, volume: 0.2 }, store);
+  saveVisualPrefs({ mode: "classic", scenario: "skatepark", muted: true, volume: 0.2 }, store);
   const prefs = loadVisualPrefs(store);
   assert.equal(prefs.mode, "classic");
-  assert.equal(prefs.scenario, "transit");
+  assert.equal(prefs.scenario, "skatepark");
   assert.equal(prefs.muted, true);
+});
+
+test("retired 2.1 scene ids fall back to Booster Separation", () => {
+  const store = memoryStore();
+  saveVisualPrefs({ mode: "scenario", scenario: "rail", muted: false, volume: 0.5 }, store);
+  const prefs = loadVisualPrefs(store);
+  assert.equal(prefs.scenario, "booster");
 });
 
 test("story mode is not a 2.1 visual option", () => {
   const store = memoryStore();
-  saveVisualPrefs({ mode: "story", scenario: "rail", muted: false, volume: 0.5 }, store);
+  saveVisualPrefs({ mode: "story", scenario: "booster", muted: false, volume: 0.5 }, store);
   const prefs = loadVisualPrefs(store);
   assert.equal(prefs.mode, "scenario");
   const html = visualModeMarkup();
   assert.match(html, /data-visual-mode="scenario"/);
   assert.match(html, />Classic</);
   assert.equal(html.includes("data-visual-mode=\"story\""), false);
-  assert.match(html, /Lab Rail/);
-  assert.match(html, /Transit Line/);
-  assert.match(html, /Dark Telemetry/);
+  assert.match(html, /Booster Separation/);
+  assert.match(html, /Skatepark Grind/);
+  assert.match(html, /Crew Regatta/);
 });
 
 test("2.1 page hosts the visual-mode bar and scenario stylesheet", () => {

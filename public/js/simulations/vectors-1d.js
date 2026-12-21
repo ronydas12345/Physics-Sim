@@ -22,6 +22,8 @@ import {
   bindChallenge,
   bindDownload,
   bindFullscreen,
+  canvasLocalPoint,
+  bindSceneHudRedraw,
   bindIdentityToggle,
   bindLabTabs,
   bindResetButtons,
@@ -535,7 +537,6 @@ export function mountVectors1D(root) {
     if (!view) return;
     event.preventDefault();
     unlockMotionAudio();
-    const rect = canvas.getBoundingClientRect();
     pointerStartX = event.clientX;
     didDrag = false;
     dragging = true;
@@ -546,9 +547,8 @@ export function mountVectors1D(root) {
     if (!dragging || !view) return;
     if (!didDrag && Math.abs(event.clientX - pointerStartX) < DRAG_PX) return;
     didDrag = true;
-    const rect = canvas.getBoundingClientRect();
     const mapper = illustrated() ? sceneXToWorld : xToWorld;
-    followDrag(motion, mapper(event.clientX - rect.left, view));
+    followDrag(motion, mapper(canvasLocalPoint(event, canvas).x, view));
     paint();
   };
   const onPointerUp = (event) => {
@@ -556,9 +556,8 @@ export function mountVectors1D(root) {
     dragging = false;
     canvas.style.cursor = "grab";
     if (!view) return;
-    const rect = canvas.getBoundingClientRect();
     const mapper = illustrated() ? sceneXToWorld : xToWorld;
-    let world = mapper(event.clientX - rect.left, view);
+    let world = mapper(canvasLocalPoint(event, canvas).x, view);
     if (illustrated()) {
       const place = nearestPlace(placesFor(flavorId()), world, 0.45);
       if (place && !didDrag) world = place.x;
@@ -605,6 +604,7 @@ export function mountVectors1D(root) {
     },
   });
   const unbindFullscreen = bindFullscreen(root.querySelector("#btn-fullscreen"));
+  const unbindHud = bindSceneHudRedraw(paint);
   const unbindTutorial = bindTutorial(root, { simulationId: "1-1", bus: labBus });
   const unbindVn = bindVnLab(root, { bus: labBus, story: scalars1dBriefingStory });
   const onReset = () => {
@@ -727,6 +727,7 @@ export function mountVectors1D(root) {
     hushMotionAudio();
     download.destroy();
     unbindFullscreen?.();
+    unbindHud?.();
     unbindTutorial?.();
     unbindVn?.();
     resize.disconnect();

@@ -25,6 +25,7 @@ import {
   bindChallenge,
   bindDownload,
   bindFullscreen,
+  canvasLocalPoint,
   bindSceneHudRedraw,
   bindIdentityToggle,
   bindLabTabs,
@@ -36,10 +37,20 @@ import { bindTutorial } from "../platform/tutorial.js";
 import { themeCanvas } from "../platform/theme.js";
 import { CAMERA, cameraRange } from "/lib/camera.js";
 import { createCmView } from "../scenarios-cm/draw.js";
-import { createRailScene } from "../scenarios-cm/rail.js";
-import { createTelemetryScene } from "../scenarios-cm/telemetry.js";
-import { createTransitScene } from "../scenarios-cm/transit.js";
+import { createBoosterScene } from "../scenarios-cm/booster.js";
+import { createRegattaScene } from "../scenarios-cm/regatta.js";
+import { createSkateparkScene } from "../scenarios-cm/skatepark.js";
 import {
+  hushCmSceneAudio,
+  playCmSceneSound,
+  setCmSceneAmbience,
+  setCmSceneMuted,
+  setCmSceneVolume,
+  syncCmSceneLoop,
+  unlockCmSceneAudio,
+} from "../scenarios-cm/audio.js";
+import {
+  PERSONIFIED_SCENARIOS,
   bindVisualModeBar,
   loadVisualPrefs,
   saveVisualPrefs,
@@ -321,7 +332,7 @@ export function mountSystemsCM(root) {
   try {
     const qs = new URLSearchParams(window.location.search);
     const qScene = qs.get("scenario");
-    if (qScene === "rail" || qScene === "transit" || qScene === "telemetry") {
+    if (PERSONIFIED_SCENARIOS.some((item) => item.id === qScene && item.ready)) {
       visualPrefs.mode = "scenario";
       visualPrefs.scenario = qScene;
       saveVisualPrefs(visualPrefs);
@@ -331,10 +342,12 @@ export function mountSystemsCM(root) {
     /* ignore */
   }
   if (visualHost) visualHost.innerHTML = visualModeMarkup(visualPrefs);
+  setCmSceneMuted(visualPrefs.muted);
+  setCmSceneVolume(visualPrefs.volume);
   const scenes = {
-    rail: createRailScene(),
-    transit: createTransitScene(),
-    telemetry: createTelemetryScene(),
+    booster: createBoosterScene(),
+    skatepark: createSkateparkScene(),
+    regatta: createRegattaScene(),
   };
   const graphXt = root.querySelector("#graph-xt");
   const graphVt = root.querySelector("#graph-vt");
@@ -371,13 +384,11 @@ export function mountSystemsCM(root) {
   }
 
   function scenarioId() {
-    return visualPrefs.scenario === "transit" || visualPrefs.scenario === "telemetry"
-      ? visualPrefs.scenario
-      : "rail";
+    return scenes[visualPrefs.scenario] ? visualPrefs.scenario : "booster";
   }
 
   function activeScene() {
-    return scenes[scenarioId()] || scenes.rail;
+    return scenes[scenarioId()] || scenes.booster;
   }
 
   function syncStage() {
@@ -389,6 +400,8 @@ export function mountSystemsCM(root) {
         ? `${activeScene().id} systems and center of mass`
         : "Objects A and B with a center-of-mass marker on a one-dimensional axis",
     );
+    if (on && !visualPrefs.muted) setCmSceneAmbience(scenarioId());
+    else setCmSceneAmbience("");
   }
 
   const trials = createTrialBook({
@@ -564,6 +577,9 @@ export function mountSystemsCM(root) {
     },
     describeCard,
     describeFeedback,
+    onGrade(ok) {
+      playCmSceneSound(ok ? "grade-ok" : "grade-miss");
+    },
   });
 
   function readNumber(input, fallback) {
@@ -688,6 +704,7 @@ export function mountSystemsCM(root) {
     raf = 0;
     lastStamp = 0;
     carry = 0;
+    syncCmSceneLoop(scenarioId(), { playing: false });
     syncInputs();
   }
 
@@ -712,12 +729,16 @@ export function mountSystemsCM(root) {
         return;
       }
     }
+    if (illustrated()) {
+      syncCmSceneLoop(scenarioId(), { playing: true, snap: snapshot(state) });
+    }
     paint();
     raf = requestAnimationFrame(tick);
   }
 
   function play() {
     if (running) return;
+    unlockCmSceneAudio();
     if (state.time >= state.duration - 1e-9) {
       const system = state.system;
       state = resetState(state);
@@ -755,8 +776,7 @@ export function mountSystemsCM(root) {
   const onPointerDown = (event) => {
     if (running || state.time > 1e-9 || !view) return;
     event.preventDefault();
-    const rect = canvas.getBoundingClientRect();
-    const world = xToWorld(event.clientX - rect.left, view);
+    const world = xToWorld(canvasLocalPoint(event, canvas).x, view);
     const live = liveObjects(state);
     const A = objectById(live, "A");
     const B = objectById(live, "B");
@@ -770,8 +790,7 @@ export function mountSystemsCM(root) {
   };
   const onPointerMove = (event) => {
     if (!dragging || !view) return;
-    const rect = canvas.getBoundingClientRect();
-    const world = xToWorld(event.clientX - rect.left, view);
+    const world = xToWorld(canvasLocalPoint(event, canvas).x, view);
     const params = paramsFromUi();
     const target = params.objects.find((o) => o.id === dragging);
     if (target) target.x = world;
@@ -816,7 +835,10 @@ export function mountSystemsCM(root) {
     }
   };
 
-  function applyVisualMode() {
+  function applyVisualMode(prefs) {
+    unlockCmSceneAudio();
+    setCmSceneMuted(prefs.muted);
+    setCmSceneVolume(prefs.volume);
     syncStage();
     paint();
   }
@@ -902,6 +924,7 @@ export function mountSystemsCM(root) {
   canvas.addEventListener("pointerup", onPointerUp);
   canvas.addEventListener("pointercancel", onPointerUp);
   window.addEventListener("keydown", onKey);
+  window.addEventListener("pointerdown", () => unlockCmSceneAudio(), { once: true });
 
   const resize = new ResizeObserver(() => {
     paint();
@@ -919,8 +942,10 @@ export function mountSystemsCM(root) {
 
   return () => {
     stopLoop();
+    hushCmSceneAudio();
     download.destroy();
     unbindFullscreen?.();
+    unbindHud?.();
     unbindTutorial?.();
     resize.disconnect();
     window.removeEventListener("keydown", onKey);

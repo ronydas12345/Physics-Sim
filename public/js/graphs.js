@@ -1,5 +1,5 @@
 import { formatFitEquation, formatR2, polynomialFit, sampleFit } from "/lib/regression.js";
-import { plotColor, plotPalette, themeCanvas, withAlpha } from "./platform/theme.js";
+import { distinctPlotColors, plotColor, plotPalette, themeCanvas, withAlpha } from "./platform/theme.js";
 
 function curveColor() {
   return plotPalette().dx;
@@ -9,8 +9,9 @@ function nowColor() {
   return plotPalette().now;
 }
 
-function seriesColor({ color, yKey, yLabel, fitYName, label }) {
-  return plotColor(yKey, fitYName, yLabel, label) || color || curveColor();
+function seriesColor({ color, yKey, fitYName, label }) {
+  if (typeof color === "string" && color.trim()) return color.trim();
+  return plotColor(yKey, fitYName, label) || curveColor();
 }
 
 function axisColor() {
@@ -206,8 +207,8 @@ export function renderXYScatter(canvas, points, options = {}) {
     yLo -= 1;
     yHi += 1;
   }
-  const ink = seriesColor({ color, yKey, yLabel, fitYName, label: identity?.label });
-  const identityInk = showFit ? plotPalette().identity : ink;
+  const ink = seriesColor({ color, yKey, fitYName });
+  const identityInk = distinctPlotColors([plotPalette().identity], [ink, nowColor()])[0];
   const box = drawLinearFrame(ctx, pad, cssW, cssH, xLabel, yLabel, lo, hi, yLo, yHi);
   strokeSampledCurve(ctx, box, identitySamples, lo, hi, yLo, yHi, { color: identityInk, width: 2.4 });
   if (showFit && fit) {
@@ -284,16 +285,24 @@ export function renderTimeSeries(canvas, history, {
   const { ctx, cssW, cssH, pad } = surface;
   const lines = (series?.length ? series : [{ yKey, color }]).map((line) => ({
     ...line,
-    color: seriesColor({ color: line.color || color, yKey: line.yKey || yKey, yLabel, label: line.label }),
+    color: seriesColor({ color: line.color || color, yKey: line.yKey || yKey, label: line.label }),
   }));
   if (extraHistory?.length) {
     lines.push({
       yKey: extraYKey || yKey,
-      color: extraColor || "#2563eb",
+      color: seriesColor({
+        color: extraColor || plotPalette().B,
+        yKey: extraYKey || yKey,
+        label: extraLabel || "B",
+      }),
       label: extraLabel || "B",
       history: extraHistory,
     });
   }
+  const unique = distinctPlotColors(lines.map((line) => line.color));
+  unique.forEach((ink, i) => {
+    lines[i].color = ink;
+  });
   const fallbackKey = lines[0].yKey || yKey;
   const points = history?.length ? history : [{ time: 0, [fallbackKey]: 0 }];
   const tMax = Math.max(
@@ -563,8 +572,8 @@ function drawTrialScatter(canvas, trials, key, xLabel, yLabel, color, { yName = 
   if (fit) {
     yMax = Math.max(yMax, ...sampleFit(fit, { start: 0, end: 90, steps: 90 }).map((p) => p.y));
   }
-  const ink = seriesColor({ color, yKey: key, yLabel, fitYName: yName, label: identity?.label });
-  const identityInk = plotPalette().identity;
+  const ink = seriesColor({ color, yKey: key, fitYName: yName });
+  const identityInk = distinctPlotColors([plotPalette().identity], [ink, nowColor()])[0];
   const box = drawFrame(ctx, pad, cssW, cssH, xLabel, yLabel, yMax);
   strokeSampledCurve(ctx, box, identitySamples, 0, 90, 0, yMax, { color: identityInk, width: 2.4 });
   if (fit) {

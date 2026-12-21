@@ -10,13 +10,16 @@ import {
   OVERSCAN_PX,
   bleedX,
   blitCachedLayer,
+  blitLoopingTiles,
   createParallaxCache,
   driftX,
   ensureCachedLayer,
+  ensureLoopTile,
   layerOffset,
   withCachedLayer,
   worldOverscan,
   worldTicks,
+  wrapTileOffset,
 } from "./layers.js";
 
 test("layer planes are four distinct depths", () => {
@@ -104,6 +107,38 @@ test("parallax cache rebuilds only when the key or canvas size changes", () => {
   );
   assert.equal(dx, 0);
   blitCachedLayer({ save() {}, restore() {}, drawImage() {}, globalAlpha: 1 }, a, 0, 1);
+});
+
+test("looping tiles wrap with positive modulo and rebuild on size change", () => {
+  assert.equal(wrapTileOffset(0, 1200), 0);
+  assert.equal(wrapTileOffset(1200, 1200), 0);
+  assert.equal(wrapTileOffset(100, 1200), 100);
+  assert.equal(wrapTileOffset(-100, 1200), 1100);
+  assert.equal(wrapTileOffset(2500, 960), 580);
+  const cache = createParallaxCache();
+  const view = { dpr: 1, cssW: 800, cssH: 200 };
+  let paints = 0;
+  const paint = () => {
+    paints += 1;
+  };
+  const a = ensureLoopTile(cache, "far", view, { tileW: 1200, tileH: 80, key: "plaza" }, paint);
+  const b = ensureLoopTile(cache, "far", view, { tileW: 1200, tileH: 80, key: "plaza" }, paint);
+  assert.equal(paints, a ? 1 : 0);
+  if (a) {
+    assert.equal(a, b);
+    assert.equal(a.cssW, 1200);
+    assert.equal(a.cssH, 80);
+    ensureLoopTile(cache, "far", view, { tileW: 1200, tileH: 90, key: "plaza" }, paint);
+    assert.equal(paints, 2);
+  }
+  const draws = [];
+  blitLoopingTiles(
+    { drawImage(_img, x) { draws.push(x); } },
+    a || { canvas: {}, cssW: 1200, cssH: 80 },
+    { offsetX: 100, canvasW: 800, destY: 14, destH: 80 },
+  );
+  assert.equal(draws[0], -100);
+  assert.ok(draws[draws.length - 1] + 1200 >= 800);
 });
 
 test("overscan bleed covers 650px past each canvas edge", () => {

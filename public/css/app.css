@@ -389,6 +389,7 @@ h2 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.45rem;
   border: var(--control-border-width, 1px) solid var(--line);
   background: var(--panel);
   color: var(--ink);
@@ -397,6 +398,18 @@ h2 {
   font-weight: 650;
   font-size: 0.95rem;
   cursor: pointer;
+}
+
+.tab-beta {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1;
+  padding: 0.18rem 0.42rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  opacity: 0.88;
 }
 
 .tab.active {
@@ -1175,6 +1188,9 @@ input[type="range"] {
   gap: 6px;
   margin: 10px 0 0;
   min-width: 0;
+  align-items: start;
+  align-content: start;
+  grid-auto-rows: min-content;
 }
 
 .metrics > div {
@@ -1184,6 +1200,7 @@ input[type="range"] {
   align-items: baseline;
   gap: 4px 12px;
   min-width: 0;
+  height: auto;
   border-bottom: 1px dashed var(--line);
   padding-bottom: 4px;
 }
@@ -1191,7 +1208,7 @@ input[type="range"] {
 .metrics dt {
   color: var(--ink-soft);
   font-size: 0.86rem;
-  flex: 1 1 8rem;
+  flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -1201,9 +1218,10 @@ input[type="range"] {
   font-family: var(--mono);
   font-size: 0.86rem;
   font-weight: 500;
-  flex: 1 1 7rem;
+  flex: 1 1 auto;
   min-width: 0;
   max-width: 100%;
+  height: auto;
   text-align: right;
   overflow-wrap: anywhere;
   word-break: break-word;

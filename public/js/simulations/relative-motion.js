@@ -52,6 +52,7 @@ import {
   bindChallenge,
   bindDownload,
   bindFullscreen,
+  bindSceneHudRedraw,
   bindIdentityToggle,
   bindLabTabs,
   bindResetButtons,
@@ -64,7 +65,15 @@ import { CAMERA, cameraRange } from "/lib/camera.js";
 import { bindSimEvents, createLabBus } from "../shared/lab-events.js";
 import { bindVnLab } from "../visual-novel/renderer/vn-lab.js";
 import { relativeMotionBriefingStory } from "../visual-novel/stories/relative-motion/briefing.js";
-import { hushRelativeSceneAudio, setRelativeSceneMuted, setRelativeSceneVolume, unlockRelativeSceneAudio } from "../scenarios-relative/audio.js";
+import {
+  hushRelativeSceneAudio,
+  playRelativeSceneSound,
+  setRelativeSceneAmbience,
+  setRelativeSceneMuted,
+  setRelativeSceneVolume,
+  syncRelativeSceneLoop,
+  unlockRelativeSceneAudio,
+} from "../scenarios-relative/audio.js";
 import { airportApparentRange, airportView, createAirportScene } from "../scenarios-relative/airport.js";
 import { createDockingScene, dockingView } from "../scenarios-relative/docking.js";
 import { createFerryScene, ferryView } from "../scenarios-relative/ferry.js";
@@ -771,6 +780,7 @@ export function mountRelativeMotion(root) {
     },
     onGrade(ok) {
       scoreboard.grade(ok);
+      playRelativeSceneSound(ok ? "grade-ok" : "grade-miss");
       paint();
     },
   });
@@ -835,6 +845,8 @@ export function mountRelativeMotion(root) {
     if (on && sceneState.scenario !== sceneId() && !challengeSpec?.scenario) {
       sceneState = createState({ scenario: sceneId(), duration: sceneState.duration });
     }
+    if (on && !visualPrefs.muted) setRelativeSceneAmbience(sceneId());
+    else setRelativeSceneAmbience("");
     syncControlsVisibility();
     paintFrameBar();
   }
@@ -1036,6 +1048,7 @@ export function mountRelativeMotion(root) {
     raf = 0;
     lastStamp = 0;
     carry = 0;
+    syncRelativeSceneLoop(sceneId(), { playing: false });
   }
 
   function finishRun() {
@@ -1070,6 +1083,9 @@ export function mountRelativeMotion(root) {
         }
       }
     }
+    if (illustrated()) {
+      syncRelativeSceneLoop(sceneId(), { playing: true, snap: snapshot(sceneState) });
+    }
     paint();
     raf = requestAnimationFrame(tick);
   }
@@ -1077,6 +1093,7 @@ export function mountRelativeMotion(root) {
   function play() {
     if (running) return;
     unlockRelativeSceneAudio();
+    if (illustrated() && sceneId() === "ferry") playRelativeSceneSound("horn");
     if (usingScene()) {
       if (sceneState.time >= sceneState.duration - 1e-9) sceneState = resetScene(sceneState);
     } else if (classicState.time >= classicState.duration - 1e-9) {
@@ -1223,6 +1240,7 @@ export function mountRelativeMotion(root) {
     },
   });
   const unbindFullscreen = bindFullscreen(root.querySelector("#btn-fullscreen"));
+  const unbindHud = bindSceneHudRedraw(paint);
   const unbindTutorial = bindTutorial(root, {
     simulationId: "1-4",
     bus: labBus,
@@ -1342,6 +1360,7 @@ export function mountRelativeMotion(root) {
     }
   };
   window.addEventListener("keydown", onKey);
+  window.addEventListener("pointerdown", () => unlockRelativeSceneAudio(), { once: true });
 
   const resize = new ResizeObserver(() => {
     paint();
@@ -1362,6 +1381,7 @@ export function mountRelativeMotion(root) {
     hushRelativeSceneAudio();
     download.destroy();
     unbindFullscreen?.();
+    unbindHud?.();
     unbindTutorial?.();
     unbindVn?.();
     unbindSim?.();

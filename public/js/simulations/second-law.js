@@ -44,6 +44,7 @@ import {
   bindChallenge,
   bindDownload,
   bindFullscreen,
+  bindSceneHudRedraw,
   bindIdentityToggle,
   bindLabTabs,
   bindResetButtons,
@@ -803,6 +804,7 @@ export function mountSecondLaw(root) {
     },
   });
   const unbindFullscreen = bindFullscreen(root.querySelector("#btn-fullscreen"));
+  const unbindHud = bindSceneHudRedraw(paint);
   const unbindTutorial = bindTutorial(root, { simulationId: "2-5" });
 
   const onKey = (event) => {
@@ -985,6 +987,7 @@ export function mountSecondLaw(root) {
     window.removeEventListener("keydown", onKey);
     window.removeEventListener("resize", onResize);
     unbindFullscreen();
+    unbindHud();
     unbindTutorial();
   };
 }

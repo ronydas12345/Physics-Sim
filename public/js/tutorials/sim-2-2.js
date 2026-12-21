@@ -17,7 +17,10 @@ export const tutorials = {
     "One selected object: the scene shows the situation, the force list is the model, and the free-body diagram is the same list with the environment erased.",
     [
       section("object", "Selecting the object", "scene", [
-        text("The dashed SYSTEM outline is the box you chose to analyze. Forces drawn here act on that box."),
+        text("The dashed SYSTEM outline is the object you chose to analyze. VEX Clawbot, Maglev Train, and Gym Mats are visual reskins of the same force list."),
+      ]),
+      section("visuals", "Illustrated scenarios", "visual-mode-host", [
+        text("Scenario mode draws the clawbot, maglev, or gym sled. Classic keeps the box. The FBD always reads the same forces."),
       ]),
       section("forces", "Force controls", "force-body", [
         text("Enable, set magnitude, and choose a direction for each force. Gravity stays downward. Add force appends another interaction on this object."),

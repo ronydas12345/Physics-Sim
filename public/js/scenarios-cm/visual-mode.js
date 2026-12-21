@@ -6,14 +6,14 @@
 export const VISUAL_MODE_KEY = "ap1-visual-mode:2-1";
 
 export const PERSONIFIED_SCENARIOS = Object.freeze([
-  { id: "rail", label: "Lab Rail", ready: true },
-  { id: "transit", label: "Transit Line", ready: true },
-  { id: "telemetry", label: "Dark Telemetry", ready: true },
+  { id: "booster", label: "Booster Separation", ready: true },
+  { id: "skatepark", label: "Skatepark Grind", ready: true },
+  { id: "regatta", label: "Crew Regatta", ready: true },
 ]);
 
 const DEFAULTS = Object.freeze({
   mode: "scenario",
-  scenario: "rail",
+  scenario: "booster",
   muted: false,
   volume: 0.55,
 });

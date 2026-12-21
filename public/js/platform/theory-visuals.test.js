@@ -18,6 +18,8 @@ test("visual theory kit exposes looping concept animations", () => {
   assert.ok(ANIMATION_IDS.includes("distance-displacement"));
   assert.ok(ANIMATION_IDS.includes("work-cos-theta"));
   assert.ok(ANIMATION_IDS.includes("area-under-fx"));
+  assert.ok(ANIMATION_IDS.includes("energy-trade"));
+  assert.ok(ANIMATION_IDS.includes("eth-friction"));
   assert.ok(ANIMATION_IDS.length >= 20);
 });
 
@@ -75,13 +77,13 @@ test("lab theory cards attach derivations; starting identities stay collapsed-fr
   assert.match(pages, /derive: DERIVES\.vEqualsV0At/);
   assert.match(pages, /derive: DERIVES\.workEnergy/);
   assert.match(pages, /derive: DERIVES\.ugMgh/);
-  assert.equal((pages.match(/derive: DERIVES\./g) || []).length, 25);
+  assert.equal((pages.match(/derive: DERIVES\./g) || []).length, 27);
   assert.match(projectile, /theory-derive/);
   assert.match(projectile, /sin\(2<span class="eq-sym eq-sym-th">θ<\/span>\)/);
 });
 
 test("identity graph catalog covers kinematics, forces, and energy", () => {
-  for (const id of ["d-vs-dx", "v-vs-t", "a-vs-fnet", "w-vs-theta", "dk-vs-w", "range-vs-theta"]) {
+  for (const id of ["d-vs-dx", "v-vs-t", "a-vs-fnet", "w-vs-theta", "dk-vs-w", "range-vs-theta", "etotal-vs-t", "ke-vs-ug"]) {
     assert.equal(typeof THEORY_GRAPHS[id]?.yOfX, "function");
   }
   assert.equal(THEORY_GRAPHS["d-vs-dx"].yOfX(-4), 4);
@@ -91,9 +93,9 @@ test("identity graph catalog covers kinematics, forces, and energy", () => {
 test("every shipped lab theory tab uses a microanimation", () => {
   const pages = fs.readFileSync(new URL("./pages.js", import.meta.url), "utf8");
   const projectile = fs.readFileSync(new URL("../../projectile.html", import.meta.url), "utf8");
-  assert.equal((pages.match(/theoryPage\(/g) || []).length, 16);
+  assert.equal((pages.match(/theoryPage\(/g) || []).length, 17);
   assert.match(pages, /anim: "/);
-  assert.equal((pages.match(/graphs:/g) || []).length, 16);
+  assert.equal((pages.match(/graphs:/g) || []).length, 17);
   assert.match(pages, /vars:/);
   assert.match(projectile, /data-theory-anim="projectile-split"/);
   assert.match(projectile, /data-theory-anim="range-vs-angle"/);

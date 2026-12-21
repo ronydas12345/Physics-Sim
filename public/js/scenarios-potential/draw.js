@@ -3,9 +3,10 @@
  * Potential energy is never drawn as a force arrow.
  */
 
+import { CAMERA } from "../../../lib/camera.js";
 import { formatSigned, formatUnsigned } from "../../../lib/potential.js";
 import { isSceneHudOpen } from "../platform/scene-hud.js";
-import { createParallaxCache, withCachedLayer } from "../scenarios/layers.js";
+import { OVERSCAN_PX, bleedX, createParallaxCache, fillBleed, withCachedLayer } from "../scenarios/layers.js";
 
 export const INK = "#0f172a";
 export const HERO_INK = "#0f172a";
@@ -23,6 +24,84 @@ export const TELEMETRY_MAX_Y = 185;
 export const HUD_SAFE_X = 255;
 export const HUD_SAFE_Y = 195;
 export const OBJECTIVE_W = 232;
+export const PE_LAYER = Object.freeze({ SKY: 0.15, MID: 0.38 });
+export const CONTACT_SHADOW = "rgba(15, 23, 42, 0.36)";
+export const SPECULAR = "rgba(255, 255, 255, 0.92)";
+
+export function peHorizonOf(g = 9.8, planetId = "") {
+  const id = planetId || "";
+  const gVal = Number.isFinite(Number(g)) ? Number(g) : 9.8;
+  if (id === "moon" || id === "mercury") return { planetId: id, family: "airless", g: gVal };
+  if (id === "mars") return { planetId: "mars", family: "mars", g: gVal };
+  if (id === "venus") return { planetId: "venus", family: "venus", g: gVal };
+  if (id === "jupiter" || id === "saturn" || id === "uranus" || id === "neptune") {
+    return { planetId: id, family: "jupiter", g: gVal };
+  }
+  if (gVal < 2.4) return { planetId: "moon", family: "airless", g: gVal };
+  if (gVal < 6) return { planetId: "mars", family: "mars", g: gVal };
+  if (gVal > 18) return { planetId: "jupiter", family: "jupiter", g: gVal };
+  return { planetId: id || "earth", family: "earth", g: gVal };
+}
+
+/** Open liquid water is stable on Earth-like surfaces only. */
+export function supportsLiquidWater(g, planetId) {
+  return peHorizonOf(g, planetId).family === "earth";
+}
+
+export function waterPalette(hz) {
+  if (hz?.family === "airless") {
+    return { top: "#155e75", mid: "#0e7490", deep: "#134e4a", lip: "#a5f3fc", poolTop: "#22d3ee", poolBot: "#0f766e" };
+  }
+  if (hz?.family === "mars") {
+    return { top: "#b45309", mid: "#9a3412", deep: "#7c2d12", lip: "#fdba74", poolTop: "#ea580c", poolBot: "#7c2d12" };
+  }
+  if (hz?.family === "jupiter" || hz?.family === "venus") {
+    return { top: "#d97706", mid: "#92400e", deep: "#78350f", lip: "#fde68a", poolTop: "#f59e0b", poolBot: "#78350f" };
+  }
+  return { top: "#0284c7", mid: "#0369a1", deep: "#0f294a", lip: "#bae6fd", poolTop: "#38bdf8", poolBot: "#0f766e" };
+}
+
+export function peLayerOpts(view, entityX, factor = PE_LAYER.SKY) {
+  const cam = view?.camera || {};
+  const center = view.cssW / 2;
+  const follow = cam.mode === CAMERA.FOLLOW;
+  const tracked = Number.isFinite(cam.parallaxX) ? center + cam.parallaxX : Number.isFinite(entityX) ? entityX : center;
+  return {
+    entityX: follow ? tracked : center,
+    centerX: center,
+    extraPx: OVERSCAN_PX,
+    factor,
+  };
+}
+
+export function strokeHeroContour(ctx) {
+  ctx.save();
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = HERO_INK;
+  ctx.lineWidth = HERO_STROKE;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.stroke();
+  ctx.strokeStyle = SPECULAR;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawContactShadow(ctx, x, y, rx = 16, ry = 3.2) {
+  ctx.save();
+  ctx.fillStyle = CONTACT_SHADOW;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+export function hash01(n) {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
 
 export function createPeView(canvas) {
   const dpr = window.devicePixelRatio || 1;
@@ -121,7 +200,7 @@ export function drawDimLine(ctx, x, y1, y2, label, { color = "#e2e8f0", badgeX }
   }
 }
 
-export function drawHrefLine(ctx, view, y, label) {
+export function drawHrefLine(ctx, view, y, label, opts = {}) {
   ctx.save();
   ctx.strokeStyle = AMBER;
   ctx.lineWidth = 2;
@@ -131,7 +210,7 @@ export function drawHrefLine(ctx, view, y, label) {
   ctx.lineTo(view.cssW, y);
   ctx.stroke();
   ctx.setLineDash([]);
-  const tabX = Math.max(HUD_SAFE_X + 12, view.cssW * 0.42);
+  const tabX = Number.isFinite(opts.tabX) ? opts.tabX : Math.max(HUD_SAFE_X + 12, view.cssW * 0.42);
   roundRect(ctx, tabX, y - 11, 132, 22, 8);
   paint(ctx, "#f59e0b", INK, 1.4);
   ctx.fillStyle = INK;
@@ -184,7 +263,7 @@ export function drawObjectiveCard(ctx, view, title, body, challenge) {
   if (!isSceneHudOpen()) return { x: 0, y: 0, w: 0, h: 0 };
   const w = OBJECTIVE_W;
   const x = view.cssW - w - 12;
-  const y = 12;
+  const y = 52;
   const lines = wrapText(ctx, body, w - 20, "600 11px Figtree, sans-serif");
   const ch = challenge ? wrapText(ctx, challenge, w - 20, "650 11px Figtree, sans-serif") : [];
   const h = 36 + lines.length * 14 + (ch.length ? 10 + ch.length * 14 : 0) + 12;
@@ -271,4 +350,4 @@ export function hitRect(x, y, r) {
   return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 }
 
-export { createParallaxCache, withCachedLayer, formatSigned, formatUnsigned };
+export { CAMERA, OVERSCAN_PX, bleedX, createParallaxCache, fillBleed, withCachedLayer, formatSigned, formatUnsigned };

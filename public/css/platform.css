@@ -861,6 +861,82 @@ html.is-fullscreen #page-root,
   pointer-events: none;
 }
 
+.energy-stack {
+  display: flex;
+  height: 100%;
+  width: 100%;
+}
+
+.energy-seg {
+  height: 100%;
+  min-width: 0;
+}
+
+.energy-seg.ke {
+  background: #f59e0b;
+}
+
+.energy-seg.ug {
+  background: #2563eb;
+}
+
+.energy-seg.us {
+  background: #7c3aed;
+}
+
+.energy-seg.eth {
+  background: #b45309;
+}
+
+.energy-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.85rem;
+  font-size: 0.78rem;
+  margin: 0 0 0.65rem;
+}
+
+.energy-legend .swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.energy-legend .swatch::before {
+  content: "";
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 2px;
+}
+
+.energy-legend .swatch.ke::before {
+  background: #f59e0b;
+}
+
+.energy-legend .swatch.ug::before {
+  background: #2563eb;
+}
+
+.energy-legend .swatch.us::before {
+  background: #7c3aed;
+}
+
+.energy-legend .swatch.eth::before {
+  background: #b45309;
+}
+
+#energy-pie-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 0.35rem 0 0.7rem;
+}
+
+.arena-score {
+  margin: 0.35rem 0 0.85rem;
+  font: 700 0.82rem "IBM Plex Mono", ui-monospace, monospace;
+  letter-spacing: 0.04em;
+}
+
 .eq-live {
   font-family: "IBM Plex Mono", ui-monospace, monospace;
   font-size: 0.9rem;
@@ -1119,6 +1195,11 @@ html.is-fullscreen #page-root,
   pointer-events: none;
 }
 
+.stage.is-playing > .stage-tools,
+.stage-tools[hidden] {
+  display: none !important;
+}
+
 .stage-tools .icon-btn {
   pointer-events: auto;
   background: color-mix(in srgb, var(--raised) 88%, transparent);
@@ -1133,7 +1214,7 @@ html.is-fullscreen #page-root,
 }
 
 .control-panel {
-  margin: 4px 0 0;
+  margin: 16px 0 0;
   border: var(--control-border-width, 1px) solid var(--well-line);
   border-radius: 12px;
   background: color-mix(in srgb, var(--well-btn) 55%, transparent);
@@ -1171,10 +1252,20 @@ html.is-fullscreen #page-root,
   transform: rotate(225deg);
 }
 
-.control-panel-body {
-  padding: 0 12px 12px;
+.control-panel:not([open]) > .control-panel-body {
+  display: none;
+}
+
+.control-panel[open] > .control-panel-body {
   display: grid;
   gap: 10px;
+  padding: 0 12px 12px;
+}
+
+.stage-fs-slot {
+  display: block;
+  min-width: 0;
+  width: 100%;
 }
 
 .stage:fullscreen,
@@ -1192,14 +1283,32 @@ html.is-fullscreen #page-root,
   box-shadow: none;
 }
 
+.stage:fullscreen .stage-fs-slot,
+.stage:-webkit-full-screen .stage-fs-slot,
+.stage.is-fullscreen .stage-fs-slot {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
 .stage:fullscreen > canvas,
 .stage:-webkit-full-screen > canvas,
-.stage.is-fullscreen > canvas {
-  flex: 1 1 auto !important;
-  width: 100% !important;
-  height: auto !important;
-  min-height: 0 !important;
+.stage.is-fullscreen > canvas,
+.stage:fullscreen .stage-fs-slot canvas,
+.stage:-webkit-full-screen .stage-fs-slot canvas,
+.stage.is-fullscreen .stage-fs-slot canvas {
+  flex: none !important;
+  width: var(--fs-canvas-w, auto) !important;
+  height: var(--fs-canvas-h, auto) !important;
+  max-width: none !important;
   max-height: none !important;
+  min-height: 0 !important;
+  transform: scale(var(--fs-scale, 1));
+  transform-origin: center center;
   border-radius: 0 !important;
 }
 
@@ -1215,7 +1324,8 @@ html.is-fullscreen #page-root,
   flex: none;
 }
 
-.sim-shell .stage > canvas {
+.sim-shell .stage > canvas,
+.sim-shell .stage-fs-slot canvas {
   min-width: 0;
   flex: none;
   border-radius: var(--radius) var(--radius) 0 0;
@@ -1444,8 +1554,10 @@ html.is-fullscreen #page-root,
 [data-theme^="arcade"] .rail .metrics > div {
   flex-direction: column;
   align-items: flex-start;
+  align-self: start;
   gap: 4px;
   min-width: 0;
+  height: auto;
   border: 2px solid #171717;
   border-radius: 14px;
   padding: 10px 12px;
@@ -1467,6 +1579,13 @@ html.is-fullscreen #page-root,
 
 [data-theme^="arcade"] .rail .metrics > div:nth-child(4n + 4) {
   background: #ead9ff;
+}
+
+[data-theme^="arcade"] .rail .metrics dt,
+[data-theme^="arcade"] .rail .metrics dd {
+  flex: 0 1 auto;
+  width: 100%;
+  height: auto;
 }
 
 [data-theme^="arcade"] .rail .metrics dt {
@@ -1507,6 +1626,7 @@ html.is-fullscreen #page-root,
 }
 
 [data-theme^="arcade"] .sim-shell .stage > canvas,
+[data-theme^="arcade"] .sim-shell .stage-fs-slot canvas,
 [data-theme^="arcade"] .sim-shell .transport,
 [data-theme^="arcade"] .sim-shell .track-controls {
   border-color: var(--ink);
